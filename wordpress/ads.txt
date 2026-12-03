@@ -1,0 +1,2 @@
+# Replace pub-XXXXXXXXXXXXXXXX with your Google AdSense Publisher ID before uploading to your WordPress root (/ads.txt)
+google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0

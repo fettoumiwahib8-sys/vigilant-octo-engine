@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Blogging Beast — 10-Site Command Center</title>
+  <style>
+    :root {
+      --bg: #0b0f19; --card: #131a2a; --border: #222d45;
+      --text: #e6edf7; --muted: #8b9bb4; --accent: #3b82f6;
+      --green: #10b981; --amber: #f59e0b; --red: #ef4444; --purple: #8b5cf6;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 28px; }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+    h1 { margin: 0; font-size: 24px; }
+    h2 { margin: 0 0 8px 0; font-size: 18px; }
+    .sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+    .btn { background: var(--accent); color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; cursor: pointer; text-decoration: none; font-weight: 600; font-size: 14px; }
+    .btn-green { background: var(--green); }
+    .btn-purple { background: var(--purple); }
+    .btn-amber { background: var(--amber); color: #111; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .btn:hover { opacity: 0.9; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 24px; }
+    .stat-label { color: var(--muted); font-size: 13px; }
+    .stat-val { font-size: 28px; font-weight: 700; margin-top: 6px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); font-size: 14px; }
+    th { color: var(--muted); font-weight: 600; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .on { background: rgba(16,185,129,.15); color: var(--green); }
+    .off { background: rgba(139,155,180,.15); color: var(--muted); }
+    .warn { background: rgba(245,158,11,.15); color: var(--amber); }
+    .err { background: rgba(239,68,68,.15); color: var(--red); }
+    .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+    input, select { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 10px 12px; border-radius: 8px; font-size: 14px; }
+    input { flex: 1; min-width: 220px; }
+    pre { background: var(--bg); border: 1px solid var(--border); padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 13px; color: #a5f3fc; margin-top: 12px; max-height: 260px; }
+    .pill-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .pill { background: var(--bg); border: 1px solid var(--border); padding: 6px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+    .pill:hover { border-color: var(--accent); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Smart Blogging &amp; Traffic Beast</h1>
+        <div class="sub">2026 Multi-Site GEO, Google Discover, Super Radar &amp; MCP Automation Platform</div>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-green" onclick="loadDashboard()">Refresh All</button>
+        <a class="btn" href="/docs" target="_blank">API Docs (Swagger)</a>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="card" style="margin-bottom:0"><div class="stat-label">Engine Status</div><div class="stat-val" id="st-status">Loading...</div></div>
+      <div class="card" style="margin-bottom:0"><div class="stat-label">Configured Portfolio</div><div class="stat-val" id="st-total">- / 10</div></div>
+      <div class="card" style="margin-bottom:0"><div class="stat-label">Active Sites</div><div class="stat-val" id="st-enabled">-</div></div>
+      <div class="card" style="margin-bottom:0"><div class="stat-label">MCP Server</div><div class="stat-val" style="color:var(--green)">Ready</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Command Console: Radar, Keyword Miner &amp; Pipeline</h2>
+      <div class="form-row">
+        <select id="siteSelect" onchange="loadQueue()"></select>
+        <input id="kwInput" type="text" placeholder="Keyword or seed (e.g. ai automation, Best AI Tools 2026)" />
+        <button class="btn" onclick="runGenerate()">Run Pipeline</button>
+        <button class="btn btn-purple" onclick="runSuperRadar()">Scan Super Radar</button>
+        <button class="btn btn-amber" onclick="runMineKeywords(false)">Mine Keywords</button>
+        <button class="btn btn-green" onclick="runMineKeywords(true)">Mine &amp; Enqueue</button>
+        <button class="btn btn-purple" onclick="runTopicCluster()">Build Topic Cluster (1+5)</button>
+      </div>
+      <div id="radarResults" style="margin-top:14px;"></div>
+      <div id="minerResults" class="pill-list"></div>
+      <pre id="outputBox">Ready. Click "Scan Super Radar" or "Mine Keywords" to test immediately (no LLM key needed for discovery).</pre>
+    </div>
+
+    <div class="card">
+      <h2>Growth &amp; Traffic Studio — Section 1: Blogging (Promo Pack, Pinterest Pin &amp; GSC)</h2>
+      <div class="form-row">
+        <button class="btn btn-purple" onclick="runPromoPack()">Generate Promo Pack</button>
+        <button class="btn btn-amber" onclick="runPinterestPin()">Preview Pinterest Pin (1000x1500)</button>
+        <button class="btn btn-green" onclick="runGscTest()">Run GSC Analyzer (Demo)</button>
+      </div>
+      <div class="grid-2" style="margin-top:14px;">
+        <pre id="studioBox" style="margin-top:0;">Enter a keyword above and click any Growth Studio button.</pre>
+        <div id="pinPreview" style="display:flex; align-items:center; justify-content:center; background:var(--bg); border:1px solid var(--border); border-radius:8px; min-height:200px; padding:12px;">
+          <span style="color:var(--muted); font-size:13px;">Pinterest 1000x1500 Pin preview will appear here.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Section 2: Digital Products &amp; Pinterest Commerce (Gumroad / Etsy / Payhip / Store)</h2>
+      <div class="form-row">
+        <input id="dpTitle" type="text" placeholder="Product Title (e.g. Notion Content Planner 2026)" />
+        <input id="dpUrl" type="text" placeholder="Product URL (https://store.example.com/planner)" />
+        <input id="dpPrice" type="text" placeholder="Price ($19)" style="max-width:110px;" />
+        <input id="dpBenefits" type="text" placeholder="Benefits separated by | (e.g. 12 Templates|Instant PDF|Lifetime Updates)" />
+      </div>
+      <div class="form-row" style="margin-top:10px;">
+        <button class="btn btn-green" onclick="addDigitalProduct()">Add Digital Product</button>
+        <button class="btn btn-purple" onclick="publishDigitalProductPin()">Generate &amp; Queue Product Pin</button>
+        <button class="btn btn-amber" onclick="openPinterestRss()">Open Pinterest RSS Feed</button>
+        <button class="btn" onclick="downloadPinterestCsv()">Download Bulk CSV</button>
+      </div>
+      <pre id="dpBox">Add a digital product above or click "Generate & Queue Product Pin" for the selected account.</pre>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <h2 style="margin:0;">Evergreen Keyword Queue (SQLite)</h2>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-sm btn-green" onclick="processNextQueue()">Process Next for Selected Site</button>
+          <button class="btn btn-sm" onclick="loadQueue()">Reload Queue</button>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Site</th><th>Keyword</th><th>Category</th><th>Type</th><th>Status</th></tr>
+        </thead>
+        <tbody id="queueBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>10-Site Portfolio Registry (sites.json)</h2>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Domain</th><th>Niche</th><th>Vector Collection</th><th>Today / Limit</th><th>Status</th></tr>
+        </thead>
+        <tbody id="sitesBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Recent Published Ledger (SQLite)</h2>
+      <table>
+        <thead>
+          <tr><th>Site</th><th>Title / Keyword</th><th>Words</th><th>Score</th><th>Status</th></tr>
+        </thead>
+        <tbody id="ledgerBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function setKeyword(kw) {
+      document.getElementById('kwInput').value = kw;
+    }
+
+    async function enqueueSingle(kw, contentType = 'trend') {
+      const site_id = document.getElementById('siteSelect').value;
+      const out = document.getElementById('outputBox');
+      const res = await fetch('/queue/add', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ site_id, keywords: [kw], category: 'Trending', content_type: contentType })
+      });
+      const data = await res.json();
+      out.textContent = JSON.stringify(data, null, 2);
+      loadQueue();
+    }
+
+    async function loadQueue() {
+      const q = await fetch('/queue?limit=20').then(r => r.json());
+      const qbody = document.getElementById('queueBody');
+      qbody.innerHTML = '';
+      if (!q.items.length) {
+        qbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">Queue is empty. Use "Mine & Enqueue" or Super Radar to add keywords.</td></tr>';
+        return;
+      }
+      for (const item of q.items) {
+        const cls = item.status === 'done' ? 'on' : (item.status === 'failed' ? 'err' : 'warn');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td><strong>${item.site_id}</strong></td><td>${item.keyword}</td><td>${item.category}</td><td>${item.content_type}</td><td><span class="badge ${cls}">${item.status}</span></td>`;
+        qbody.appendChild(tr);
+      }
+    }
+
+    async function loadDashboard() {
+      const [h, s, l] = await Promise.all([
+        fetch('/health').then(r => r.json()),
+        fetch('/sites').then(r => r.json()),
+        fetch('/ledger?limit=10').then(r => r.json())
+      ]);
+      document.getElementById('st-status').textContent = h.status.toUpperCase();
+      document.getElementById('st-status').style.color = '#10b981';
+      document.getElementById('st-total').textContent = `${h.configured_sites} / 20`;
+      document.getElementById('st-enabled').textContent = h.enabled_sites;
+
+      const tbody = document.getElementById('sitesBody');
+      const sel = document.getElementById('siteSelect');
+      const prevSite = sel.value;
+      tbody.innerHTML = ''; sel.innerHTML = '';
+      for (const site of s.sites) {
+        const opt = document.createElement('option');
+        opt.value = site.site_id; opt.textContent = `${site.site_id} (${site.niche_name})`;
+        sel.appendChild(opt);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${site.site_id}</strong></td>
+          <td>${site.domain}</td>
+          <td>${site.niche_name}</td>
+          <td><code>${site.qdrant_collection}</code></td>
+          <td><strong>${site.today_published}</strong> / ${site.daily_publish_limit}</td>
+          <td><span class="badge ${site.enabled ? 'on' : 'off'}">${site.enabled ? 'Enabled' : 'Standby'}</span></td>
+        `;
+        tbody.appendChild(tr);
+      }
+      if (prevSite) sel.value = prevSite;
+
+      const lbody = document.getElementById('ledgerBody');
+      lbody.innerHTML = '';
+      if (!l.articles.length) {
+        lbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">No articles published yet.</td></tr>';
+      } else {
+        for (const a of l.articles) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${a.site_id}</td><td>${a.title}</td><td>${a.word_count}</td><td>${a.quality_score}</td><td><span class="badge on">${a.status}</span></td>`;
+          lbody.appendChild(tr);
+        }
+      }
+      await loadQueue();
+    }
+
+    async function runSuperRadar() {
+      const out = document.getElementById('outputBox');
+      const box = document.getElementById('radarResults');
+      const site_id = document.getElementById('siteSelect').value;
+      out.textContent = `Scanning Super Radar for ${site_id}...`;
+      box.innerHTML = '';
+      try {
+        const res = await fetch('/radar/super', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ site_id, include_google_trends: true, limit_per_feed: 5 })
+        });
+        const data = await res.json();
+        const topics = data.fresh_topics || [];
+        out.textContent = `Super Radar found ${topics.length} fresh topics for ${site_id}.`;
+        if (topics.length) {
+          let html = '<table><thead><tr><th>Heat</th><th>Trending Topic</th><th>Actions</th></tr></thead><tbody>';
+          for (const t of topics.slice(0, 8)) {
+            const safeKw = t.keyword.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+            html += `<tr>
+              <td><span class="badge warn">${t.heat_score}</span></td>
+              <td><a href="${t.source_url || '#'}" target="_blank" style="color:var(--text)">${t.keyword}</a></td>
+              <td style="white-space:nowrap;">
+                <button class="btn btn-sm" onclick="setKeyword('${safeKw}')">Use</button>
+                <button class="btn btn-sm btn-green" onclick="enqueueSingle('${safeKw}', 'trend')">+ Queue</button>
+              </td>
+            </tr>`;
+          }
+          html += '</tbody></table>';
+          box.innerHTML = html;
+        }
+      } catch (err) {
+        out.textContent = 'Radar Error: ' + err.message;
+      }
+    }
+
+    async function runMineKeywords(autoEnqueue) {
+      const out = document.getElementById('outputBox');
+      const mbox = document.getElementById('minerResults');
+      const site_id = document.getElementById('siteSelect').value;
+      const seed = document.getElementById('kwInput').value.trim();
+      if (!seed) { out.textContent = 'Enter a seed keyword first (e.g. ai automation).'; return; }
+      out.textContent = `Mining Google Autocomplete keywords for "${seed}"...`;
+      mbox.innerHTML = '';
+      try {
+        const res = await fetch('/mine/keywords', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ site_id, seed, auto_enqueue: autoEnqueue, category: 'Guides' })
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify({ count: data.count, added_to_queue: data.added }, null, 2);
+        for (const kw of (data.keywords || []).slice(0, 20)) {
+          const span = document.createElement('span');
+          span.className = 'pill';
+          span.textContent = kw;
+          span.title = 'Click to fill keyword input';
+          span.onclick = () => setKeyword(kw);
+          mbox.appendChild(span);
+        }
+        if (autoEnqueue) await loadQueue();
+      } catch (err) {
+        out.textContent = 'Miner Error: ' + err.message;
+      }
+    }
+
+    async function processNextQueue() {
+      const out = document.getElementById('outputBox');
+      const site_id = document.getElementById('siteSelect').value;
+      out.textContent = `Processing next queued keyword for ${site_id}...`;
+      try {
+        const res = await fetch(`/queue/process/${site_id}`, { method: 'POST' });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+        await loadDashboard();
+      } catch (err) {
+        out.textContent = 'Queue Error: ' + err.message;
+      }
+    }
+
+    async function runGenerate() {
+      const out = document.getElementById('outputBox');
+      const site_id = document.getElementById('siteSelect').value;
+      const keyword = document.getElementById('kwInput').value.trim();
+      if (!keyword) { out.textContent = 'Please enter a keyword first.'; return; }
+      out.textContent = 'Running pipeline...';
+      try {
+        const res = await fetch('/articles/generate', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ site_id, keyword, content_type: 'evergreen' })
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+        await loadDashboard();
+      } catch (err) {
+        out.textContent = 'Error: ' + err.message;
+      }
+    }
+
+    async function runPromoPack() {
+      const box = document.getElementById('studioBox');
+      const kw = document.getElementById('kwInput').value.trim() || 'Best AI Workflow Tools 2026';
+      box.textContent = 'Generating multi-channel promo pack...';
+      try {
+        const res = await fetch('/promo/pack', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            title: kw,
+            summary: `Practical 2026 breakdown and comparison for ${kw}.`,
+            post_url: 'https://example.com/guide',
+            keyword: kw
+          })
+        });
+        const data = await res.json();
+        box.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        box.textContent = 'Promo Error: ' + err.message;
+      }
+    }
+
+    async function runPinterestPin() {
+      const box = document.getElementById('studioBox');
+      const preview = document.getElementById('pinPreview');
+      const kw = document.getElementById('kwInput').value.trim() || 'Best AI Workflow Tools 2026';
+      box.textContent = 'Fetching/generating image and rendering 1000x1500 WebP Pin...';
+      try {
+        const res = await fetch('/media/pinterest-pin', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ query: kw, title: kw, domain: 'smartbloggingbeast.com' })
+        });
+        const data = await res.json();
+        if (!res.ok) { box.textContent = JSON.stringify(data, null, 2); return; }
+        box.textContent = `Pin Ready: ${data.dimensions} ${data.format} (${data.bytes} bytes)`;
+        preview.innerHTML = `<img src="data:image/webp;base64,${data.base64_webp}" alt="Pinterest Pin" style="max-height:360px; border-radius:8px;" />`;
+      } catch (err) {
+        box.textContent = 'Pin Error: ' + err.message;
+      }
+    }
+
+    async function runGscTest() {
+      const box = document.getElementById('studioBox');
+      const site_id = document.getElementById('siteSelect').value;
+      box.textContent = 'Analyzing GSC Striking Distance opportunities...';
+      try {
+        const res = await fetch('/pruner/gsc-analyze', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            site_id,
+            rows_override: [
+              { keys: ['https://example.com/ai-workflow-guide', 'ai workflow tools'], impressions: 620, clicks: 18, position: 8.4 },
+              { keys: ['https://example.com/automation-checklist', 'automation checklist'], impressions: 410, clicks: 4, position: 5.2 }
+            ]
+          })
+        });
+        const data = await res.json();
+        box.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        box.textContent = 'GSC Error: ' + err.message;
+      }
+    }
+
+    async function addDigitalProduct() {
+      const box = document.getElementById('dpBox');
+      const site_id = document.getElementById('siteSelect').value;
+      const title = document.getElementById('dpTitle').value.trim();
+      const product_url = document.getElementById('dpUrl').value.trim();
+      const price = document.getElementById('dpPrice').value.trim();
+      const benefits = document.getElementById('dpBenefits').value.split('|').map(s => s.trim()).filter(Boolean);
+      if (!title || !product_url) { box.textContent = 'Please enter Product Title and Product URL.'; return; }
+      const res = await fetch('/digital-products/add', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ site_id, products: [{ title, product_url, price, benefits }] })
+      });
+      box.textContent = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function publishDigitalProductPin() {
+      const box = document.getElementById('dpBox');
+      const site_id = document.getElementById('siteSelect').value;
+      box.textContent = 'Generating 1000x1500 Product Pin & queuing for RSS/Webhook...';
+      const res = await fetch('/digital-products/publish-pin', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ site_id, style: 'auto' })
+      });
+      box.textContent = JSON.stringify(await res.json(), null, 2);
+    }
+
+    function openPinterestRss() {
+      const site_id = document.getElementById('siteSelect').value;
+      window.open(`/pinterest/rss/${site_id}.xml`, '_blank');
+    }
+
+    function downloadPinterestCsv() {
+      const site_id = document.getElementById('siteSelect').value;
+      window.open(`/digital-products/export-csv/${site_id}`, '_blank');
+    }
+
+    async function runTopicCluster() {
+      const site_id = document.getElementById('siteSelect').value;
+      const seed = document.getElementById('keywordInput').value.trim() || 'ai workflow automation';
+      const out = document.getElementById('outputBox');
+      out.textContent = `Building 1 Pillar + 5 Spokes Topic Cluster for "${seed}"...`;
+      const res = await fetch('/mine/cluster', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ site_id, seed, category: 'Guides', spoke_count: 5, auto_enqueue: true })
+      });
+      out.textContent = JSON.stringify(await res.json(), null, 2);
+      loadQueue();
+    }
+    loadDashboard();
+  </script>
+</body>
+</html>

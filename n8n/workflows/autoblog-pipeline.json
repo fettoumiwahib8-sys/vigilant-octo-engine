@@ -1,0 +1,167 @@
+{
+  "name": "Smart Blogging & Traffic Beast Pipeline (Multi-Site Super Radar)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2
+            }
+          ]
+        }
+      },
+      "name": "Drip-Feed Schedule (Every 2 Hours)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://engine:8000/sites",
+        "options": {}
+      },
+      "name": "Fetch Configured Sites",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "sites",
+        "options": {}
+      },
+      "name": "Split Sites",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [640, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.enabled }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "Only Enabled Sites",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [860, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://engine:8000/radar/super",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ site_id: $json.site_id, include_google_trends: true, limit_per_feed: 5 }) }}",
+        "options": {}
+      },
+      "name": "Scan Super Radar (Per Site)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1080, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nfor (const item of $input.all()) {\n  const topics = item.json.fresh_topics || [];\n  if (topics.length > 0) {\n    out.push({ json: topics[0] });\n  }\n}\nreturn out;"
+      },
+      "name": "Pick Top Heat Topic Per Site",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1300, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://engine:8000/articles/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ site_id: $json.site_id || 'site-01', keyword: $json.keyword, content_type: $json.content_type || 'trend', category: 'Trending' }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "name": "Generate & Publish Article",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1540, 300]
+    }
+  ],
+  "connections": {
+    "Drip-Feed Schedule (Every 2 Hours)": {
+      "main": [
+        [
+          {
+            "node": "Fetch Configured Sites",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Configured Sites": {
+      "main": [
+        [
+          {
+            "node": "Split Sites",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Sites": {
+      "main": [
+        [
+          {
+            "node": "Only Enabled Sites",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only Enabled Sites": {
+      "main": [
+        [
+          {
+            "node": "Scan Super Radar (Per Site)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scan Super Radar (Per Site)": {
+      "main": [
+        [
+          {
+            "node": "Pick Top Heat Topic Per Site",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Top Heat Topic Per Site": {
+      "main": [
+        [
+          {
+            "node": "Generate & Publish Article",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {}
+}

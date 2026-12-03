@@ -1,0 +1,66 @@
+name: Smart Blogging & Pinterest Autopilot
+
+on:
+  schedule:
+    # Runs every 4 hours (6x/day) across all enabled sites in sites.json
+    - cron: "0 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-autopilot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Private Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Engine Dependencies
+        run: |
+          pip install -r engine/requirements.txt
+
+      - name: Run Multi-Site Article & Pinterest Autopilot
+        working-directory: engine
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+          LLM_MODEL: ${{ secrets.LLM_MODEL }}
+          LLM_WRITER_MODEL: ${{ secrets.LLM_WRITER_MODEL }}
+          LLM_FALLBACK_API_KEY: ${{ secrets.LLM_FALLBACK_API_KEY }}
+          LLM_FALLBACK_BASE_URL: ${{ secrets.LLM_FALLBACK_BASE_URL }}
+          LLM_FALLBACK_MODEL: ${{ secrets.LLM_FALLBACK_MODEL }}
+          BLOGGER_CLIENT_ID: ${{ secrets.BLOGGER_CLIENT_ID }}
+          BLOGGER_CLIENT_SECRET: ${{ secrets.BLOGGER_CLIENT_SECRET }}
+          BLOGGER_TOKEN_SITE_01: ${{ secrets.BLOGGER_TOKEN_SITE_01 }}
+          BLOGGER_REFRESH_TOKEN_SITE_01: ${{ secrets.BLOGGER_REFRESH_TOKEN_SITE_01 }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          BRAVE_API_KEY: ${{ secrets.BRAVE_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          QDRANT_URL: ${{ secrets.QDRANT_URL }}
+          PINTEREST_TOKEN_SITE_01: ${{ secrets.PINTEREST_TOKEN_SITE_01 }}
+          PINTEREST_TOKEN_SITE_02: ${{ secrets.PINTEREST_TOKEN_SITE_02 }}
+          PINTEREST_TOKEN_SITE_03: ${{ secrets.PINTEREST_TOKEN_SITE_03 }}
+        run: |
+          python autopilot_runner.py
+
+      - name: Export Static Pinterest RSS Feeds & Pin Images (GitHub Pages)
+        working-directory: engine
+        env:
+          PINTEREST_PAGES_BASE_URL: ${{ secrets.PINTEREST_PAGES_BASE_URL }}
+        run: |
+          python export_pinterest_pages.py
+
+      - name: Persist SQLite Ledger, Pin History & Static Feeds
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f engine/data/beast.db docs/ || true
+          git diff --staged --quiet || (git commit -m "chore: update autopilot ledger & pinterest feeds" && git push)

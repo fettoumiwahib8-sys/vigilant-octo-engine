@@ -1,0 +1,111 @@
+services:
+  # ----------------------------------------------------------------------------
+  # 1. MariaDB for WordPress
+  # ----------------------------------------------------------------------------
+  db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - db_data:/var/lib/mysql
+    networks:
+      - beast_net
+
+  # ----------------------------------------------------------------------------
+  # 2. Redis Cache (Speeds up WordPress for Core Web Vitals & Mediavine/Discover)
+  # ----------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks:
+      - beast_net
+
+  # ----------------------------------------------------------------------------
+  # 3. WordPress CMS
+  # ----------------------------------------------------------------------------
+  wordpress:
+    image: wordpress:php8.3-apache
+    restart: unless-stopped
+    depends_on:
+      - db
+      - redis
+    ports:
+      - "8080:80"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: ${MYSQL_USER}
+      WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD}
+      WORDPRESS_DB_NAME: ${MYSQL_DATABASE}
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_REDIS_HOST', 'redis');
+        define('WP_REDIS_PORT', 6379);
+        define('WP_CACHE', true);
+    volumes:
+      - wp_data:/var/www/html
+    networks:
+      - beast_net
+
+  # ----------------------------------------------------------------------------
+  # 4. Qdrant Vector Database (Cannibalization Guard + Auto Internal Linking)
+  # ----------------------------------------------------------------------------
+  qdrant:
+    image: qdrant/qdrant:latest
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - beast_net
+
+  # ----------------------------------------------------------------------------
+  # 5. n8n Workflow Orchestrator (Schedules, Trend Radar, Social Hooks)
+  # ----------------------------------------------------------------------------
+  n8n:
+    image: n8nio/n8n:latest
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=${N8N_BASIC_AUTH_ACTIVE}
+      - N8N_BASIC_AUTH_USER=${N8N_BASIC_AUTH_USER}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_BASIC_AUTH_PASSWORD}
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE}
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - beast_net
+
+  # ----------------------------------------------------------------------------
+  # 6. Smart Blogging AI Engine (FastAPI Multi-Agent Pipeline)
+  # ----------------------------------------------------------------------------
+  engine:
+    build:
+      context: ./engine
+    restart: unless-stopped
+    depends_on:
+      - qdrant
+      - wordpress
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./engine:/app
+      - ./sites.json:/app/sites.json:ro
+    networks:
+      - beast_net
+
+volumes:
+  db_data:
+  wp_data:
+  qdrant_data:
+  n8n_data:
+
+networks:
+  beast_net:
+    driver: bridge

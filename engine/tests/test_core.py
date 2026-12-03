@@ -1,0 +1,406 @@
+"""Automated offline unit tests for Smart Blogging & Traffic Beast."""
+
+from io import BytesIO
+import sys
+from pathlib import Path
+import unittest
+from PIL import Image
+
+ENGINE_DIR = Path(__file__).resolve().parent.parent
+if str(ENGINE_DIR) not in sys.path:
+    sys.path.insert(0, str(ENGINE_DIR))
+
+from distributor import build_social_promo_pack
+from digital_products import export_digital_products_pinterest_csv
+from media import build_visual_scene_query, generate_pinterest_pin, generate_pinterest_pin_pack
+from miner import build_topic_cluster
+from models import ArticleDraft
+from pinterest_radar import (
+    _pinterest_fit_score,
+    _select_board,
+    analyze_winning_pins,
+    build_pin_destination_url,
+    build_pinterest_rss_xml,
+    score_topic_profitability,
+)
+from pruner import analyze_gsc_opportunities
+from publisher import STATIC_SITES_DIR, publish_article
+from quality_gate import (
+    enhance_article_ux,
+    evaluate_draft,
+    extract_h2_queries,
+    inject_affiliate_links,
+    inject_faq_schema,
+    inject_in_article_images,
+)
+from sites import MAX_SITES, SiteConfig, load_sites
+import storage
+
+
+class BeastPlatformTests(unittest.TestCase):
+    def test_sites_cap_enforced(self) -> None:
+        sites = load_sites()
+        self.assertGreaterEqual(len(sites), 1)
+        self.assertLessEqual(len(sites), MAX_SITES)
+
+    def test_quality_gate_pass_and_adsense_block(self) -> None:
+        good_html = (
+            "<h2>What Changed in 2026?</h2><p>Direct fact with 40% measurable gain.</p>"
+            "<h2>Comparison</h2><table><tr><th>Tool</th><th>Price</th></tr><tr><td>A</td><td>$10</td></tr></table>"
+            "<ul><li>Fast setup</li></ul>"
+            "<h2>Limitations and Trade-offs</h2><p>Avoid this if you need offline-only mode.</p>"
+            "<a href='https://example.com'>Primary source</a> " + ("word " * 1200)
+        )
+        draft = ArticleDraft(
+            title="AI Automation Guide 2026",
+            slug="ai-automation-guide-2026",
+            meta_title="AI Automation Guide 2026",
+            meta_description="A" * 120,
+            focus_keyword="ai automation",
+            answer_first_summary=(
+                "This 2026 guide explains how teams automate repetitive workflows while keeping "
+                "editorial quality, reader trust, and AdSense compliance consistently high."
+            ),
+            html_content=good_html,
+            image_query="modern laptop workspace",
+            word_count=1260,
+        )
+        res = evaluate_draft(draft)
+        self.assertTrue(res.passed, res.issues)
+        self.assertEqual(res.score, 100)
+
+        bad_draft = draft.model_copy(
+            update={"html_content": good_html + " This offers guaranteed profits right now."}
+        )
+        bad_res = evaluate_draft(bad_draft)
+        self.assertFalse(bad_res.passed)
+        self.assertTrue(any("AdSense policy" in i for i in bad_res.issues))
+
+    def test_affiliate_injection_and_schemas(self) -> None:
+        html = "<h2>Zapier Review</h2><p>We tested Zapier and Zapier alternatives.</p>"
+        out = inject_affiliate_links(html, {"Zapier": "https://aff.test/zapier"})
+        self.assertIn("<h2>Zapier Review</h2>", out)
+        self.assertIn('rel="sponsored nofollow noopener"', out)
+        self.assertEqual(out.count("https://aff.test/zapier"), 1)
+
+        draft = ArticleDraft(
+            title="Zapier Guide",
+            slug="zapier-guide",
+            meta_title="Zapier Guide",
+            meta_description="A" * 120,
+            focus_keyword="zapier",
+            answer_first_summary="Direct answer summary with enough words to pass validation cleanly.",
+            html_content=out,
+            faq_schema=[{"question": "Is Zapier free?", "answer": "It has a free tier."}],
+            image_query="workflow automation",
+            word_count=1300,
+        )
+        schema_html = inject_faq_schema(draft, "example.com", category="Automation")
+        self.assertIn('"@type": "Article"', schema_html)
+        self.assertIn('"@type": "BreadcrumbList"', schema_html)
+        self.assertIn('"@type": "FAQPage"', schema_html)
+
+    def test_pinterest_pin_dimensions(self) -> None:
+        buf = BytesIO()
+        Image.new("RGB", (1280, 720), (20, 40, 80)).save(buf, "PNG")
+        pin = generate_pinterest_pin(buf.getvalue(), "Best AI Workflow Tools 2026", "example.com")
+        img = Image.open(BytesIO(pin))
+        self.assertEqual(img.size, (1000, 1500))
+        self.assertEqual(img.format, "WEBP")
+
+    def test_social_promo_pack(self) -> None:
+        pack = build_social_promo_pack(
+            title="Best AI Tools",
+            summary="A concise summary of top tools.",
+            post_url="https://example.com/ai",
+            keyword="ai tools",
+        )
+        self.assertEqual(len(pack["x_thread"]), 4)
+        self.assertIn("https://example.com/ai", pack["linkedin_post"])
+        self.assertIn("[0-5s Hook]", pack["short_video_script"])
+
+    def test_gsc_analyzer(self) -> None:
+        res = analyze_gsc_opportunities(
+            rows_override=[
+                {"keys": ["https://example.com/p1", "ai tools"], "impressions": 400, "clicks": 10, "position": 8.5},
+                {"keys": ["https://example.com/p2", "vpn guide"], "impressions": 500, "clicks": 4, "position": 4.0},
+            ]
+        )
+        self.assertEqual(len(res["striking_distance"]), 1)
+        self.assertEqual(len(res["low_ctr_opportunities"]), 1)
+
+    def test_pinterest_fit_and_winner_analyzer(self) -> None:
+        import asyncio
+        from sites import get_site
+
+        score, angle = _pinterest_fit_score("Best AI Automation Setup Ideas 2026", base_heat=30.0)
+        self.assertGreater(score, 60.0)
+        self.assertTrue(len(angle) > 5)
+
+        site = get_site("site-01")
+        winners = asyncio.run(
+            analyze_winning_pins(
+                site,
+                metrics_override=[
+                    {"pin_id": "111", "title": "AI Setup", "destination_url": "https://ex.com/1", "impressions": 1200, "saves": 15, "outbound_clicks": 20},
+                    {"pin_id": "222", "title": "Old Pin", "destination_url": "https://ex.com/2", "impressions": 100, "saves": 0, "outbound_clicks": 1},
+                ],
+            )
+        )
+        self.assertEqual(winners["winners"][0]["pin_id"], "111")
+        self.assertIn("2 fresh", winners["winners"][0]["next_action"])
+
+    def test_scene_query_dedup_and_pro_pin_styles(self) -> None:
+        scene = build_visual_scene_query("Amazon Launches New Legal-Specific AI Tools - Law.com")
+        self.assertNotIn("Law.com", scene)
+        self.assertIn("Legal", scene)
+
+        storage.mark_image_used("https://img.test/unique-1.jpg", "hash_unique_test_001", "ai")
+        self.assertTrue(storage.is_image_used(source_url="https://img.test/unique-1.jpg"))
+        self.assertTrue(storage.is_image_used(image_hash="hash_unique_test_001"))
+
+        buf = BytesIO()
+        Image.new("RGB", (1280, 720), (40, 80, 140)).save(buf, "PNG")
+        for st in ("editorial_gradient", "split_magazine", "framed_poster"):
+            pin = generate_pinterest_pin(buf.getvalue(), "Smart Home Automation Ideas", "example.com", fmt="JPEG", style=st)
+            im = Image.open(BytesIO(pin))
+            self.assertEqual(im.size, (1000, 1500))
+            self.assertEqual(im.format, "JPEG")
+
+        pack = generate_pinterest_pin_pack(buf.getvalue(), "Smart Home Automation Ideas", "example.com")
+        self.assertEqual(len(pack), 3)
+        self.assertEqual({p["style"] for p in pack}, {"editorial_gradient", "split_magazine", "framed_poster"})
+
+    def test_niche_profitability_scorer(self) -> None:
+        prof = score_topic_profitability("Best Smart Home Security Kit Comparison Ideas", "Smart Home")
+        self.assertGreaterEqual(prof["profit_score"], 40.0)
+        self.assertEqual(prof["monetization_bucket"], "High-RPM Affiliate + Evergreen Pin")
+
+    def test_multi_board_routing_utm_and_checklist_pin(self) -> None:
+        site = SiteConfig(
+            site_id="site-test",
+            domain="example.com",
+            wp_url="https://example.com",
+            wp_username="admin",
+            niche_name="AI Tools",
+            target_audience="Creators",
+            qdrant_collection="test",
+            pinterest_board_id="default-board",
+            pinterest_boards=[
+                {"board_id": "b-ideas", "board_name": "AI Ideas", "topics": ["ideas", "setup"]},
+                {"board_id": "b-tools", "board_name": "Best Tools", "topics": ["comparison", "tools", "best"]},
+            ],
+        )
+        board_id, board_name = _select_board(site, "Best AI Tools Comparison 2026")
+        self.assertEqual(board_id, "b-tools")
+        self.assertEqual(board_name, "Best Tools")
+
+        utm_url = build_pin_destination_url(
+            "https://example.com/post?ref=home",
+            "Best AI Tools",
+            "Best Tools",
+            "checklist_infographic",
+        )
+        self.assertIn("ref=home", utm_url)
+        self.assertIn("utm_source=pinterest", utm_url)
+        self.assertIn("utm_medium=organic", utm_url)
+        self.assertIn("utm_campaign=best-ai-tools", utm_url)
+        self.assertIn("utm_content=checklist_infographic-best-tools", utm_url)
+
+        buf = BytesIO()
+        Image.new("RGB", (1280, 720), (30, 50, 90)).save(buf, "PNG")
+        pin = generate_pinterest_pin(
+            buf.getvalue(),
+            "AI Workflow Checklist 2026",
+            "example.com",
+            fmt="JPEG",
+            style="checklist_infographic",
+            bullets=["Audit manual tasks", "Pick top 2 integrations", "Measure weekly time saved"],
+        )
+        im = Image.open(BytesIO(pin))
+        self.assertEqual(im.size, (1000, 1500))
+        self.assertEqual(im.format, "JPEG")
+
+    def test_pinterest_rss_feed_generation(self) -> None:
+        import xml.etree.ElementTree as ET
+
+        site = SiteConfig(
+            site_id="site-rss-test",
+            domain="example.com",
+            wp_url="https://example.com",
+            wp_username="admin",
+            niche_name="AI Tools",
+            target_audience="Creators",
+            qdrant_collection="test",
+        )
+        storage.record_rss_pin(
+            site_id="site-rss-test",
+            board_slug="best-tools",
+            title="Best AI Tools & Workflow 2026",
+            description="Top tools for creators & teams",
+            image_url="/media/pins/site-rss-test/demo.jpg",
+            destination_url="https://example.com/ai?utm_source=pinterest&utm_medium=organic",
+            image_bytes_len=54321,
+            guid="rss-test-guid-001",
+        )
+        xml_str = build_pinterest_rss_xml(site, board_slug="best-tools", base_url="https://cdn.example.com")
+        root = ET.fromstring(xml_str)
+        items = root.findall("./channel/item")
+        self.assertGreaterEqual(len(items), 1)
+        first = items[0]
+        self.assertEqual(first.findtext("title"), "Best AI Tools & Workflow 2026")
+        enclosure = first.find("enclosure")
+        self.assertIsNotNone(enclosure)
+        self.assertEqual(enclosure.attrib["url"], "https://cdn.example.com/media/pins/site-rss-test/demo.jpg")
+        media_el = first.find("{http://search.yahoo.com/mrss/}content")
+        self.assertIsNotNone(media_el)
+        self.assertEqual(media_el.attrib["width"], "1000")
+        self.assertEqual(media_el.attrib["height"], "1500")
+
+    def test_digital_products_section_and_bulk_csv(self) -> None:
+        self.assertEqual(MAX_SITES, 20)
+        site = SiteConfig(
+            site_id="site-dp-test",
+            account_type="digital_product",
+            domain="templates.example.com",
+            niche_name="Notion Templates",
+            target_audience="Creators",
+        )
+        added = storage.add_digital_products(
+            site.site_id,
+            [
+                {
+                    "title": "Ultimate Notion Content OS",
+                    "product_url": "https://gumroad.com/l/notion-os-test",
+                    "price": "$29",
+                    "benefits": ["15 Dashboards", "AI Prompts", "Lifetime Access"],
+                }
+            ],
+        )
+        self.assertGreaterEqual(added, 0)
+        prod = storage.pop_next_digital_product(site.site_id)
+        self.assertIsNotNone(prod)
+        self.assertEqual(prod["title"], "Ultimate Notion Content OS")
+
+        storage.record_rss_pin(
+            site_id=site.site_id,
+            board_slug="notion-templates",
+            title="Ultimate Notion Content OS ($29)",
+            description="Organize your content workflow",
+            image_url="/media/pins/site-dp-test/pin1.jpg",
+            destination_url="https://gumroad.com/l/notion-os-test?utm_source=pinterest",
+            guid="dp-csv-test-001",
+        )
+        csv_text = export_digital_products_pinterest_csv(site, base_url="https://cdn.example.com")
+        self.assertIn("Title,Media URL,Pinterest board", csv_text)
+        self.assertIn("Ultimate Notion Content OS ($29)", csv_text)
+        self.assertIn("https://cdn.example.com/media/pins/site-dp-test/pin1.jpg", csv_text)
+
+    def test_blogging_ux_in_article_images_and_topic_cluster(self) -> None:
+        import asyncio
+
+        raw_html = (
+            "<h2>Smart Home Sensors Overview</h2><p>Details about sensors.</p>"
+            "<h2>Best Hubs in 2026</h2><p>Hub comparison details.</p>"
+            "<h2>Limitations and Trade-offs</h2><p>Battery trade-offs.</p>"
+        )
+        ux_html = enhance_article_ux(raw_html, "Smart sensors cut energy bills by 20%.")
+        self.assertIn("beast-takeaways", ux_html)
+        self.assertIn("beast-toc", ux_html)
+        self.assertIn('id="smart-home-sensors-overview"', ux_html)
+
+        queries = extract_h2_queries(ux_html, max_images=2)
+        self.assertEqual(queries, ["Smart Home Sensors Overview", "Best Hubs in 2026"])
+
+        img_html = inject_in_article_images(
+            ux_html,
+            [
+                {"url": "https://ex.com/s1.webp", "alt": "Sensor setup", "caption": "Sensor setup"},
+                {"url": "https://ex.com/s2.webp", "alt": "Hub comparison", "caption": "Hub comparison"},
+            ],
+        )
+        self.assertEqual(img_html.count("beast-inline-fig"), 2)
+        self.assertIn("https://ex.com/s1.webp", img_html)
+
+        cluster = asyncio.run(build_topic_cluster("smart home automation", spoke_count=5))
+        self.assertEqual(cluster["pillar"], "Complete smart home automation Guide 2026")
+        self.assertEqual(len(cluster["spokes"]), 5)
+        self.assertEqual(len(cluster["all_keywords"]), 6)
+
+    def test_static_site_github_pages_publisher(self) -> None:
+        import asyncio
+
+        site = SiteConfig(
+            site_id="site-gh-test",
+            publish_platform="github_pages",
+            domain="demo.github.io/wellness",
+            niche_name="Wellness Routines",
+            target_audience="Readers",
+        )
+        draft = ArticleDraft(
+            title="Morning Routine Guide 2026",
+            slug="morning-routine-guide-2026",
+            meta_title="Morning Routine Guide 2026",
+            meta_description="A" * 100,
+            focus_keyword="morning routine",
+            answer_first_summary="A concise 15-minute morning routine boosts energy.",
+            html_content="<h2>Step 1</h2><p>Hydrate first.</p>",
+            image_query="morning coffee sunlight",
+            word_count=1250,
+        )
+        buf = BytesIO()
+        Image.new("RGB", (1200, 675), (30, 60, 120)).save(buf, "WEBP")
+        post_id, url = asyncio.run(
+            publish_article(
+                site=site,
+                draft=draft,
+                html_with_schema=draft.html_content,
+                category="Routines",
+                status="publish",
+                image_data=(buf.getvalue(), "morning sunlight"),
+            )
+        )
+        self.assertGreaterEqual(post_id, 0)
+        self.assertEqual(url, "https://demo.github.io/wellness/morning-routine-guide-2026.html")
+        site_dir = STATIC_SITES_DIR / "site-gh-test"
+        self.assertTrue((site_dir / "morning-routine-guide-2026.html").is_file())
+        self.assertTrue((site_dir / "index.html").is_file())
+        self.assertTrue((site_dir / "sitemap.xml").is_file())
+        self.assertTrue((site_dir / "images" / "morning-routine-guide-2026.webp").is_file())
+
+    def test_blogger_token_auto_refresh(self) -> None:
+        import asyncio
+        import os
+        from unittest.mock import AsyncMock, MagicMock, patch
+        from publisher import _resolve_blogger_token
+
+        site = SiteConfig(
+            site_id="site-ref-test",
+            domain="ref-test.blogspot.com",
+            publish_platform="blogger",
+            blogger_blog_id="12345",
+            niche_name="Test",
+            target_audience="Readers",
+        )
+        mock_resp = MagicMock()
+        mock_resp.raise_for_status = MagicMock()
+        mock_resp.json.return_value = {"access_token": "ya29.fresh-mock-token"}
+
+        with patch.dict(
+            os.environ,
+            {
+                "BLOGGER_TOKEN_SITE_REF_TEST": "ya29.expired",
+                "BLOGGER_REFRESH_TOKEN_SITE_REF_TEST": "1//04mock-refresh",
+                "BLOGGER_CLIENT_ID": "mock-client-id",
+                "BLOGGER_CLIENT_SECRET": "mock-client-secret",
+            },
+            clear=False,
+        ):
+            with patch("publisher.httpx.AsyncClient.post", new=AsyncMock(return_value=mock_resp)):
+                token = asyncio.run(_resolve_blogger_token(site, force_refresh=True))
+                self.assertEqual(token, "ya29.fresh-mock-token")
+                self.assertEqual(os.environ.get("BLOGGER_TOKEN_SITE_REF_TEST"), "ya29.fresh-mock-token")
+
+
+if __name__ == "__main__":
+    unittest.main()

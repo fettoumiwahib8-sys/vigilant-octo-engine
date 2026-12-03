@@ -1,0 +1,633 @@
+"""FastAPI service orchestrating the 10-Site Smart Blogging & Traffic Engine."""
+
+import base64
+from pathlib import Path
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, Response
+from pydantic import BaseModel
+
+from agents import fix_article_draft, run_writer_pipeline
+from config import settings
+from digital_products import (
+    export_digital_products_pinterest_csv,
+    publish_digital_product_pin,
+)
+from distributor import build_social_promo_pack, push_to_postiz, send_web_push
+from media import (
+    fetch_and_build_pinterest_pin,
+    fetch_and_optimize_webp,
+    generate_pinterest_pin_pack,
+)
+from memory import VectorMemory
+from miner import build_topic_cluster, crawl_sitemap_urls, mine_longtail_keywords, scrape_page_structure
+from models import PipelineResponse, TopicInput
+from pinterest_radar import (
+    PINS_DIR,
+    analyze_pinterest_niche_profitability,
+    analyze_winning_pins,
+    build_pinterest_rss_xml,
+    publish_pin_to_pinterest,
+    scan_pinterest_trends,
+)
+from pruner import analyze_gsc_opportunities, refresh_existing_post
+from publisher import build_and_inject_in_article_images, notify_indexnow, publish_article
+from quality_gate import enhance_article_ux, evaluate_draft, inject_affiliate_links, inject_faq_schema
+from research import build_research_brief, fetch_super_trends, fetch_trend_topics
+from sites import get_site, load_sites
+import storage
+
+app = FastAPI(
+    title="Smart Blogging & Traffic Beast Engine (10-Site Portfolio)",
+    version="2.1.0",
+    description="2026 Multi-Site GEO, Google Discover, Queue & Self-Healing Blogging Pipeline.",
+)
+
+memory = VectorMemory()
+storage.init_db()
+
+
+class RadarRequest(BaseModel):
+    """Input payload for scanning RSS/Reddit trend feeds for a specific site."""
+
+    site_id: str = "site-01"
+    rss_urls: list[str] | None = None
+    limit_per_feed: int = 5
+
+
+class SuperRadarRequest(BaseModel):
+    """Input payload for multi-source Super Radar (RSS + Google News + Google Trends)."""
+
+    site_id: str = "site-01"
+    rss_urls: list[str] | None = None
+    include_google_trends: bool = True
+    limit_per_feed: int = 8
+
+
+class RefreshRequest(BaseModel):
+    """Input payload for refreshing an aging WordPress post with 2026 live data."""
+
+    site_id: str = "site-01"
+    post_id: int
+    keyword: str
+    category: str = "Guides"
+
+
+class QueueAddRequest(BaseModel):
+    """Bulk enqueue Evergreen keywords for a target site."""
+
+    site_id: str = "site-01"
+    keywords: list[str]
+    category: str = "Guides"
+    content_type: str = "evergreen"
+
+
+@app.get("/", response_class=HTMLResponse)
+async def dashboard() -> str:
+    """Serve the 10-Site Command Center Dashboard."""
+    html_path = Path(__file__).resolve().parent / "dashboard.html"
+    return html_path.read_text(encoding="utf-8")
+
+
+@app.get("/health")
+async def health() -> dict:
+    """Health check endpoint for Docker and n8n."""
+    sites = load_sites()
+    enabled_count = sum(1 for s in sites if s.enabled)
+    return {
+        "status": "ok",
+        "configured_sites": len(sites),
+        "enabled_sites": enabled_count,
+    }
+
+
+@app.get("/sites")
+async def list_sites() -> dict:
+    """List all configured sites (up to 10) with today's publish usage."""
+    sites = load_sites()
+    return {
+        "sites": [
+            {
+                "site_id": s.site_id,
+                "enabled": s.enabled,
+                "domain": s.domain,
+                "niche_name": s.niche_name,
+                "qdrant_collection": s.qdrant_collection,
+                "daily_publish_limit": s.daily_publish_limit,
+                "today_published": storage.get_today_publish_count(s.site_id),
+                "default_publish_status": s.default_publish_status,
+            }
+            for s in sites
+        ]
+    }
+
+
+@app.post("/articles/generate", response_model=PipelineResponse)
+async def generate_and_publish(topic: TopicInput) -> PipelineResponse:
+    """Run the full 8-stage self-healing pipeline for a target site and keyword."""
+    if not settings.llm_api_key:
+        raise HTTPException(status_code=400, detail="LLM_API_KEY is not configured.")
+
+    try:
+        site = get_site(topic.site_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    if not site.enabled:
+        raise HTTPException(status_code=400, detail=f"Site '{site.site_id}' is disabled in sites.json.")
+
+    # 0. Enforce Daily Publish Limit
+    today_count = storage.get_today_publish_count(site.site_id)
+    if today_count >= site.daily_publish_limit:
+        return PipelineResponse(
+            site_id=site.site_id,
+            status="rejected_daily_limit",
+            keyword=topic.keyword,
+            reason=f"Daily limit reached ({today_count}/{site.daily_publish_limit}).",
+        )
+
+    # 1. Isolated Vector Memory Check (Cannibalization Guard + Internal Links)
+    is_duplicate, score, internal_links = await memory.check_duplicate_and_get_links(
+        topic.keyword, collection_name=site.qdrant_collection
+    )
+    if is_duplicate:
+        return PipelineResponse(
+            site_id=site.site_id,
+            status="rejected_duplicate",
+            keyword=topic.keyword,
+            reason=f"Semantic similarity {score:.2f} >= threshold {settings.similarity_threshold}.",
+        )
+
+    # 2. Live Web Research (Tavily / Brave)
+    brief = await build_research_brief(topic.keyword)
+
+    # 3. Multi-Agent Writer Pipeline (Analyst -> Architect/Writer)
+    draft = await run_writer_pipeline(topic, brief, internal_links, site)
+
+    # 4. Automated Quality Gate + Self-Healing Editor Retry Loop
+    quality = evaluate_draft(draft)
+    if not quality.passed:
+        draft = await fix_article_draft(draft, quality.issues, site)
+        quality = evaluate_draft(draft)
+        if not quality.passed:
+            return PipelineResponse(
+                site_id=site.site_id,
+                status="rejected_quality",
+                keyword=topic.keyword,
+                title=draft.title,
+                quality=quality,
+                reason="; ".join(quality.issues),
+            )
+
+    final_html = inject_faq_schema(draft, site.domain, category=topic.category)
+    if site.affiliate_rules:
+        final_html = inject_affiliate_links(final_html, site.affiliate_rules)
+    final_html = enhance_article_ux(final_html, draft.answer_first_summary)
+    final_html = await build_and_inject_in_article_images(site, final_html, draft.slug)
+
+    # 5. Media Pipeline (>=1200px WebP for Google Discover)
+    image_data = await fetch_and_optimize_webp(draft.image_query)
+
+    # 6. Multi-Platform Publishing (WordPress / Google Blogger / GitHub Pages)
+    target_status = topic.publish_status or site.default_publish_status
+    post_id, post_url = await publish_article(
+        site=site,
+        draft=draft,
+        html_with_schema=final_html,
+        category=topic.category,
+        status=target_status,
+        image_data=image_data,
+    )
+
+    # 7. Store in Vector Memory + SQLite Ledger + Distribute
+    await memory.store_article(
+        keyword=topic.keyword,
+        title=draft.title,
+        url=post_url,
+        summary=draft.answer_first_summary,
+        collection_name=site.qdrant_collection,
+    )
+    storage.record_article(
+        site_id=site.site_id,
+        post_id=post_id,
+        keyword=topic.keyword,
+        title=draft.title,
+        post_url=post_url,
+        status=target_status,
+        word_count=draft.word_count,
+        quality_score=quality.score,
+    )
+    if target_status == "publish":
+        await notify_indexnow(site, post_url)
+        await send_web_push(site, draft.title, draft.answer_first_summary, post_url)
+        await push_to_postiz(site, draft.title, draft.answer_first_summary, post_url)
+
+    return PipelineResponse(
+        site_id=site.site_id,
+        status="published" if target_status == "publish" else "drafted",
+        keyword=topic.keyword,
+        title=draft.title,
+        post_url=post_url,
+        post_id=post_id,
+        quality=quality,
+    )
+
+
+@app.get("/queue")
+async def get_queue(site_id: str | None = None, limit: int = 30) -> dict:
+    """List queued Evergreen/Trend keywords from SQLite."""
+    return {"items": storage.list_queue(site_id=site_id, limit=limit)}
+
+
+@app.post("/queue/add")
+async def queue_add(req: QueueAddRequest) -> dict:
+    """Bulk enqueue Evergreen keywords into SQLite for a site."""
+    added = storage.enqueue_keywords(req.site_id, req.keywords, req.category, req.content_type)
+    return {"site_id": req.site_id, "added": added}
+
+
+@app.post("/queue/process/{site_id}", response_model=PipelineResponse)
+async def queue_process_next(site_id: str) -> PipelineResponse:
+    """Pop the next pending keyword for site_id and run the full pipeline."""
+    item = storage.pop_next_keyword(site_id)
+    if not item:
+        raise HTTPException(status_code=404, detail=f"No pending keywords in queue for '{site_id}'.")
+
+    try:
+        result = await generate_and_publish(
+            TopicInput(
+                site_id=item["site_id"],
+                keyword=item["keyword"],
+                category=item["category"],
+                content_type=item["content_type"],
+            )
+        )
+        final_q_status = "done" if result.status in ("published", "drafted") else "failed"
+        storage.update_queue_status(item["id"], final_q_status)
+        return result
+    except Exception:
+        storage.update_queue_status(item["id"], "failed")
+        raise
+
+
+@app.get("/ledger")
+async def get_ledger(limit: int = 25) -> dict:
+    """Return recent published/drafted articles from the SQLite ledger."""
+    return {"articles": storage.list_recent_ledger(limit=limit)}
+
+
+@app.get("/ledger/stale/{site_id}")
+async def get_stale(site_id: str, older_than_days: int = 60, limit: int = 10) -> dict:
+    """Find aging articles ready for automated 2026 refresh."""
+    return {"stale_articles": storage.get_stale_articles(site_id, older_than_days, limit)}
+
+
+@app.post("/radar/scan")
+async def scan_trends(req: RadarRequest) -> dict[str, list[dict]]:
+    """Scan RSS/Reddit feeds for a site and return only fresh uncovered topics."""
+    try:
+        site = get_site(req.site_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    feeds = req.rss_urls if req.rss_urls is not None else site.rss_feeds
+    candidates = fetch_trend_topics(feeds, req.limit_per_feed)
+    fresh_topics: list[dict] = []
+
+    for item in candidates:
+        is_dup, _, _ = await memory.check_duplicate_and_get_links(
+            item["keyword"], collection_name=site.qdrant_collection
+        )
+        if not is_dup:
+            item["site_id"] = site.site_id
+            fresh_topics.append(item)
+
+    return {"fresh_topics": fresh_topics}
+
+
+@app.post("/radar/super")
+async def scan_super_trends(req: SuperRadarRequest) -> dict[str, list[dict]]:
+    """Run Super Radar (RSS + Google News + Google Trends) with heat scoring & deduplication."""
+    try:
+        site = get_site(req.site_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    feeds = req.rss_urls if req.rss_urls is not None else site.rss_feeds
+    candidates = await fetch_super_trends(
+        rss_urls=feeds,
+        niche_keywords=site.niche_keywords,
+        include_google_trends=req.include_google_trends,
+        limit_per_feed=req.limit_per_feed,
+    )
+    fresh_topics: list[dict] = []
+
+    for item in candidates:
+        is_dup, _, _ = await memory.check_duplicate_and_get_links(
+            item["keyword"], collection_name=site.qdrant_collection
+        )
+        if not is_dup:
+            item["site_id"] = site.site_id
+            fresh_topics.append(item)
+
+    return {"fresh_topics": fresh_topics}
+
+
+@app.post("/articles/refresh")
+async def refresh_article(req: RefreshRequest) -> dict:
+    """Refresh an underperforming or aging article and re-ping IndexNow."""
+    return await refresh_existing_post(req.site_id, req.post_id, req.keyword, req.category)
+
+
+class KeywordMineRequest(BaseModel):
+    """Input payload for mining long-tail keywords from Google Autocomplete."""
+
+    seed: str
+    site_id: str = "site-01"
+    auto_enqueue: bool = False
+    category: str = "Guides"
+
+
+@app.post("/mine/keywords")
+async def api_mine_keywords(req: KeywordMineRequest) -> dict:
+    """Mine long-tail keywords and optionally add them to the site's SQLite queue."""
+    keywords = await mine_longtail_keywords(req.seed, include_modifiers=True)
+    added = 0
+    if req.auto_enqueue and keywords:
+        added = storage.enqueue_keywords(req.site_id, keywords, req.category, "evergreen")
+    return {"site_id": req.site_id, "count": len(keywords), "added": added, "keywords": keywords}
+
+
+@app.get("/mine/scrape")
+async def api_scrape_page(url: str) -> dict:
+    """Deep-scrape any URL for headings, word count, tables, and clean text."""
+    return await scrape_page_structure(url)
+
+
+@app.get("/mine/sitemap")
+async def api_crawl_sitemap(sitemap_url: str, limit: int = 100) -> dict:
+    """Crawl an XML sitemap to extract URLs."""
+    urls = await crawl_sitemap_urls(sitemap_url, limit=limit)
+    return {"count": len(urls), "urls": urls}
+
+
+class TopicClusterRequest(BaseModel):
+    site_id: str = "site-01"
+    seed: str
+    category: str = "Guides"
+    spoke_count: int = 5
+    auto_enqueue: bool = True
+
+
+@app.post("/mine/cluster")
+async def api_build_topic_cluster(req: TopicClusterRequest) -> dict:
+    """Generate a 1 Pillar + N Spokes Topic Cluster and optionally enqueue all into keyword_queue."""
+    site = get_site(req.site_id)
+    cluster = await build_topic_cluster(req.seed, spoke_count=req.spoke_count)
+    added = 0
+    if req.auto_enqueue:
+        added = storage.enqueue_keywords(
+            site.site_id, cluster["all_keywords"], category=req.category, content_type="evergreen"
+        )
+    return {"site_id": site.site_id, **cluster, "enqueued": added}
+
+
+class PromoPackRequest(BaseModel):
+    """Input payload for generating multi-channel social promo assets."""
+
+    title: str
+    summary: str
+    post_url: str = ""
+    keyword: str
+    domain: str = ""
+
+
+@app.post("/promo/pack")
+async def api_promo_pack(req: PromoPackRequest) -> dict:
+    """Generate X thread, LinkedIn post, 45s short video script, Pinterest caption, and newsletter blurb."""
+    return build_social_promo_pack(
+        title=req.title,
+        summary=req.summary,
+        post_url=req.post_url,
+        keyword=req.keyword,
+        domain=req.domain,
+    )
+
+
+class PinterestPinRequest(BaseModel):
+    """Input payload for generating a 1000x1500 vertical Pinterest Pin."""
+
+    query: str
+    title: str
+    domain: str = ""
+    raw_webp: bool = False
+
+
+@app.post("/media/pinterest-pin")
+async def api_pinterest_pin(req: PinterestPinRequest):
+    """Fetch/generate a base image and return a 1000x1500 WebP Pinterest Pin."""
+    res = await fetch_and_build_pinterest_pin(req.query, req.title, req.domain)
+    if not res:
+        raise HTTPException(status_code=502, detail="Could not fetch or generate base image.")
+    pin_bytes, alt_text = res
+    if req.raw_webp:
+        return Response(content=pin_bytes, media_type="image/webp")
+    return {
+        "ok": True,
+        "format": "WEBP",
+        "dimensions": "1000x1500",
+        "bytes": len(pin_bytes),
+        "alt": alt_text,
+        "base64_webp": base64.b64encode(pin_bytes).decode("ascii"),
+    }
+
+
+@app.post("/media/pin-pack")
+async def api_pinterest_pin_pack(req: PinterestPinRequest) -> dict:
+    """Generate 3 distinct 1000x1500 magazine-grade Pin variations from one unique image."""
+    res = await fetch_and_optimize_webp(req.query, prefer_ai=True)
+    if not res:
+        raise HTTPException(status_code=502, detail="Could not fetch or generate base image.")
+    img_bytes, alt_text = res
+    pack = generate_pinterest_pin_pack(img_bytes, title=req.title, domain=req.domain, fmt="WEBP")
+    return {
+        "ok": True,
+        "alt": alt_text,
+        "count": len(pack),
+        "pins": [
+            {
+                "style": p["style"],
+                "badge": p["badge"],
+                "bytes": len(p["bytes"]),
+                "base64_webp": base64.b64encode(p["bytes"]).decode("ascii"),
+            }
+            for p in pack
+        ],
+    }
+
+
+class GscAnalyzeRequest(BaseModel):
+    """Input payload for Google Search Console Striking Distance & Low-CTR analysis."""
+
+    site_id: str = "site-01"
+    days: int = 28
+    rows_override: list[dict] | None = None
+
+
+@app.post("/pruner/gsc-analyze")
+async def api_gsc_analyze(req: GscAnalyzeRequest) -> dict:
+    """Analyze GSC data (or passed rows) to surface Striking Distance (pos 5-15) & Low-CTR refresh targets."""
+    site = get_site(req.site_id)
+    target_url = site.gsc_site_url or site.wp_url
+    return analyze_gsc_opportunities(
+        gsc_site_url=target_url, days=req.days, rows_override=req.rows_override
+    )
+
+
+class PinterestRadarRequest(BaseModel):
+    """Input payload for scanning Pinterest visual-intent trends."""
+
+    site_id: str = "site-01"
+    limit: int = 12
+
+
+@app.post("/pinterest/radar")
+async def api_pinterest_radar(req: PinterestRadarRequest) -> dict:
+    """Run the multi-source Pinterest Trend & Visual-Intent Radar for a site."""
+    site = get_site(req.site_id)
+    trends = await scan_pinterest_trends(site, limit=req.limit)
+    return {"site_id": site.site_id, "count": len(trends), "trends": trends}
+
+
+class PinterestPublishRequest(BaseModel):
+    """Input payload for publishing a 1000x1500 Pin via Pinterest API v5."""
+
+    site_id: str = "site-01"
+    title: str
+    summary: str
+    destination_url: str
+    image_query: str
+    keyword: str
+
+
+@app.post("/pinterest/publish")
+async def api_pinterest_publish(req: PinterestPublishRequest) -> dict:
+    """Generate and publish a 1000x1500 Pin to the site's Pinterest board."""
+    site = get_site(req.site_id)
+    return await publish_pin_to_pinterest(
+        site=site,
+        title=req.title,
+        summary=req.summary,
+        destination_url=req.destination_url,
+        image_query=req.image_query,
+        keyword=req.keyword,
+    )
+
+
+class PinterestWinnersRequest(BaseModel):
+    """Input payload for analyzing winning Pins on a site."""
+
+    site_id: str = "site-01"
+    metrics_override: list[dict] | None = None
+
+
+@app.post("/pinterest/winners")
+async def api_pinterest_winners(req: PinterestWinnersRequest) -> dict:
+    """Analyze winning Pins and return recommended follow-up variations."""
+    site = get_site(req.site_id)
+    return await analyze_winning_pins(site, metrics_override=req.metrics_override)
+
+
+@app.post("/pinterest/niche-analyzer")
+async def api_pinterest_niche_analyzer(req: PinterestRadarRequest) -> dict:
+    """Rank Pinterest trends by Commercial Intent, Seasonal Timing (45-day lookahead) & Visual Fit."""
+    site = get_site(req.site_id)
+    return await analyze_pinterest_niche_profitability(site, limit=req.limit)
+
+
+@app.get("/media/pins/{site_id}/{filename}")
+def api_serve_pin_image(site_id: str, filename: str) -> Response:
+    """Serve a generated 1000x1500 Pinterest Pin JPEG for RSS Auto-Publish & preview."""
+    safe_site = Path(site_id).name
+    safe_file = Path(filename).name
+    target = (PINS_DIR / safe_site / safe_file).resolve()
+    if not str(target).startswith(str(PINS_DIR.resolve())) or not target.is_file():
+        raise HTTPException(status_code=404, detail="Pin image not found.")
+    return Response(content=target.read_bytes(), media_type="image/jpeg")
+
+
+@app.get("/pinterest/rss/{site_id}.xml")
+def api_pinterest_rss_all(site_id: str, request: Request) -> Response:
+    """Serve the full Pinterest Business Auto-Publish RSS 2.0 feed for a site."""
+    site = get_site(site_id)
+    xml = build_pinterest_rss_xml(site, board_slug=None, base_url=str(request.base_url))
+    return Response(content=xml, media_type="application/rss+xml; charset=utf-8")
+
+
+@app.get("/pinterest/rss/{site_id}/{board_slug}.xml")
+def api_pinterest_rss_board(site_id: str, board_slug: str, request: Request) -> Response:
+    """Serve a board-specific Pinterest Business Auto-Publish RSS 2.0 feed."""
+    site = get_site(site_id)
+    xml = build_pinterest_rss_xml(site, board_slug=board_slug, base_url=str(request.base_url))
+    return Response(content=xml, media_type="application/rss+xml; charset=utf-8")
+
+
+# ---------------------------------------------------------------------------
+# Section 2: Digital Products & Pinterest Commerce Endpoints
+# ---------------------------------------------------------------------------
+
+
+class DigitalProductItem(BaseModel):
+    title: str
+    product_url: str
+    price: str = ""
+    benefits: list[str] = []
+    image_query: str = ""
+    cta_badge: str = "GET TEMPLATE"
+
+
+class DigitalProductBatchRequest(BaseModel):
+    site_id: str
+    products: list[DigitalProductItem]
+
+
+@app.post("/digital-products/add")
+def api_add_digital_products(req: DigitalProductBatchRequest) -> dict:
+    """Add digital products to an account's rotating Pinterest catalog."""
+    site = get_site(req.site_id)
+    added = storage.add_digital_products(
+        site.site_id, [p.model_dump() for p in req.products]
+    )
+    return {"site_id": site.site_id, "added": added}
+
+
+@app.get("/digital-products")
+def api_list_digital_products(site_id: str | None = None, limit: int = 50) -> list[dict]:
+    """List digital products for one account or across all accounts."""
+    return storage.list_digital_products(site_id=site_id, limit=limit)
+
+
+class DigitalProductPinRequest(BaseModel):
+    site_id: str
+    style: str = "auto"
+
+
+@app.post("/digital-products/publish-pin")
+async def api_publish_digital_product_pin(req: DigitalProductPinRequest) -> dict:
+    """Pick the next digital product in rotation and generate/publish its 1000x1500 Pin."""
+    site = get_site(req.site_id)
+    product = storage.pop_next_digital_product(site.site_id)
+    if not product:
+        raise HTTPException(status_code=404, detail="No active digital products found for this account.")
+    return await publish_digital_product_pin(site, product, style=req.style)
+
+
+@app.get("/digital-products/export-csv/{site_id}")
+def api_export_digital_products_csv(site_id: str, request: Request) -> Response:
+    """Export generated Pins as a Pinterest Business Bulk Create CSV file."""
+    site = get_site(site_id)
+    csv_data = export_digital_products_pinterest_csv(site, base_url=str(request.base_url))
+    return Response(
+        content=csv_data,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{site.site_id}-pinterest-bulk.csv"'},
+    )

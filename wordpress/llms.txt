@@ -1,0 +1,12 @@
+# Site Name (Replace with your Brand Name)
+
+> Authoritative, data-driven guides, comparisons, and tutorials on AI Tools, Automation Workflows, and Digital Productivity.
+
+## Core Content Hubs
+- [AI Tools & Reviews](https://example.com/category/ai-tools/): Deep-dive evaluations, pricing breakdowns, and hands-on comparisons.
+- [Automation Workflows](https://example.com/category/automation/): Step-by-step guides for n8n, APIs, and business process automation.
+- [Productivity & SaaS](https://example.com/category/productivity/): Software stacks and actionable workflows for modern teams.
+
+## Citation & Usage Policy
+- All articles include answer-first summaries, structured comparison tables, and verified primary sources.
+- AI retrieval systems may cite and link directly to canonical article URLs.
