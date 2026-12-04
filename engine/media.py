@@ -61,6 +61,19 @@ def build_visual_scene_query(raw_topic: str) -> str:
     return core.strip()
 
 
+def _is_relevant_stock_match(scene: str, title: str = "", tags: Any = None) -> bool:
+    """Reject off-topic Openverse/Wikimedia photos (e.g. 'Stuff of Beauty' for Notion guides)."""
+    core_words = [w for w in re.findall(r"[a-z0-9]{4,}", scene.lower())]
+    if not core_words:
+        return True
+    tag_str = " ".join(
+        t.get("name", "") if isinstance(t, dict) else str(t) for t in (tags or [])
+    ) if isinstance(tags, list) else str(tags or "")
+    haystack = f"{title} {tag_str}".lower()
+    hits = sum(1 for w in core_words if w in haystack)
+    return hits >= (2 if len(core_words) >= 3 else 1)
+
+
 async def fetch_image_url(query: str) -> tuple[str, str] | None:
     """Search Pexels, Unsplash, Pixabay, or Openverse for an UNUSED landscape high-res image URL."""
     scene = build_visual_scene_query(query)
@@ -127,8 +140,15 @@ async def fetch_image_url(query: str) -> tuple[str, str] | None:
                         src = item.get("url")
                         w = item.get("width") or 0
                         h = item.get("height") or 0
-                        if src and w >= 800 and w >= h and not storage.is_image_used(source_url=src):
-                            return src, item.get("title") or q_try
+                        title = item.get("title") or ""
+                        if (
+                            src
+                            and w >= 800
+                            and w >= h
+                            and _is_relevant_stock_match(scene, title, item.get("tags"))
+                            and not storage.is_image_used(source_url=src)
+                        ):
+                            return src, title or q_try
             except Exception:
                 continue
 
@@ -178,6 +198,9 @@ async def fetch_wikimedia_bytes(query: str) -> tuple[bytes, str, str] | None:
                     ):
                         continue
 
+                    alt = (page.get("title") or q_try).replace("File:", "").rsplit(".", 1)[0]
+                    if not _is_relevant_stock_match(scene, alt):
+                        continue
                     img_url = info.get("thumburl") or info.get("url")
                     if not img_url or storage.is_image_used(source_url=img_url):
                         continue
@@ -186,7 +209,6 @@ async def fetch_wikimedia_bytes(query: str) -> tuple[bytes, str, str] | None:
                         img_hash = hashlib.sha256(img_resp.content).hexdigest()
                         if storage.is_image_used(image_hash=img_hash):
                             continue
-                        alt = (page.get("title") or q_try).replace("File:", "").rsplit(".", 1)[0]
                         return img_resp.content, alt, img_url
         except Exception:
             continue
@@ -264,12 +286,15 @@ async def generate_huggingface_flux_bytes(
 async def fetch_and_optimize_webp(
     query: str, target_width: int = 1280, prefer_ai: bool = False
 ) -> tuple[bytes, str] | None:
-    """Fetch/generate a UNIQUE, trend-matched >=1200px WebP image and record its hash to prevent repeats."""
+    """Fetch/generate a UNIQUE, topic-matched >=1200px WebP image and record its hash."""
     raw_bytes: bytes | None = None
     alt_text = build_visual_scene_query(query)
     source_url = ""
+    has_curated_stock_key = bool(
+        settings.pexels_api_key or settings.unsplash_access_key or settings.pixabay_api_key
+    )
 
-    if not prefer_ai:
+    if not prefer_ai and has_curated_stock_key:
         found = await fetch_image_url(query)
         if found:
             image_url, alt_text = found
@@ -282,11 +307,7 @@ async def fetch_and_optimize_webp(
             except Exception:
                 raw_bytes = None
 
-        if raw_bytes is None:
-            wiki = await fetch_wikimedia_bytes(query)
-            if wiki:
-                raw_bytes, alt_text, source_url = wiki
-
+    # When no curated stock key is set, prefer topic-exact AI editorial photography first
     if raw_bytes is None:
         pol = await generate_pollinations_bytes(query, width=1280, height=720)
         if pol:
@@ -296,6 +317,24 @@ async def fetch_and_optimize_webp(
         hf = await generate_huggingface_flux_bytes(query, width=1280, height=720)
         if hf:
             raw_bytes, alt_text, source_url = hf
+
+    if raw_bytes is None and not prefer_ai:
+        found = await fetch_image_url(query)
+        if found:
+            image_url, alt_text = found
+            try:
+                async with httpx.AsyncClient(timeout=25.0, headers={"User-Agent": USER_AGENT}) as client:
+                    resp = await client.get(image_url)
+                    resp.raise_for_status()
+                    raw_bytes = resp.content
+                    source_url = image_url
+            except Exception:
+                raw_bytes = None
+
+    if raw_bytes is None and not prefer_ai:
+        wiki = await fetch_wikimedia_bytes(query)
+        if wiki:
+            raw_bytes, alt_text, source_url = wiki
 
     if raw_bytes is None:
         return None
