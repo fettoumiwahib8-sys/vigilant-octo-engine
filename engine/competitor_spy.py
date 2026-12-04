@@ -139,7 +139,8 @@ Target Niche/Keyword: "{query}"
 TOP RANKING COMPETITORS SCRAPED LIVE:
 {comp_summary}
 
-Analyze what makes these competitors rank and identify exact gaps so our article dominates #1.
+Analyze what makes these competitors rank and identify high-level topic gaps so our article is 100% original and distinct.
+STRICT GOOGLE POLICY RULE: NEVER copy, spin, or mirror competitor titles, headings, or wording. Extract abstract ideas, missing subtopics, and user-intent angles ONLY.
 Return STRICT JSON:
 {{
   "what_competitors_do_well": ["strength 1", "strength 2", "strength 3"],
