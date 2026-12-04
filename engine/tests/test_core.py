@@ -530,6 +530,23 @@ class BeastPlatformTests(unittest.TestCase):
         self.assertEqual(res["table_count"], 1)
         self.assertGreaterEqual(res["word_count"], 1500)
 
+    def test_easy_win_forum_gap_radar(self) -> None:
+        from competitor_spy import score_easy_win_from_serp
+
+        res = score_easy_win_from_serp(
+            serp_urls=[
+                "https://www.reddit.com/r/SolarDIY/comments/123/tiny_home/",
+                "https://www.quora.com/Can-you-run-a-tiny-house-without-batteries",
+            ],
+            competitors=[
+                {"word_count": 450, "table_count": 0},
+                {"word_count": 620, "table_count": 0},
+            ],
+        )
+        self.assertGreaterEqual(res["easy_win_score"], 70)
+        self.assertEqual(res["forum_ugc_hits"], 2)
+        self.assertIn("Easy Win", res["difficulty_label"])
+
 
 if __name__ == "__main__":
     unittest.main()

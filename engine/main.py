@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 
 from agents import fix_article_draft, run_writer_pipeline
-from competitor_spy import spy_on_niche_competitors
+from competitor_spy import scan_easy_win_opportunity, spy_on_niche_competitors
 from config import settings
 from digital_products import (
     export_digital_products_pinterest_csv,
@@ -614,6 +614,19 @@ class CompetitorSpyRequest(BaseModel):
 async def api_competitor_spy(req: CompetitorSpyRequest) -> dict:
     """Scrape top ranking competitors for a niche/keyword and generate an Outrank Blueprint."""
     return await spy_on_niche_competitors(query=req.query, limit=req.limit)
+
+
+@app.post("/seo/easy-win")
+async def api_seo_easy_win(req: CompetitorSpyRequest) -> dict:
+    """Detect forum/UGC gaps & thin competitors to score Easy-Win ranking potential."""
+    return await scan_easy_win_opportunity(keyword=req.query, limit=req.limit)
+
+
+@app.get("/pruner/published/{site_id}")
+def api_pruner_published(site_id: str, limit: int = 10) -> dict:
+    """List published articles for a site ready for Striking Distance refresh."""
+    get_site(site_id)
+    return {"site_id": site_id, "articles": storage.get_recent_articles(site_id=site_id, limit=limit)}
 
 
 class SeoPaaRequest(BaseModel):

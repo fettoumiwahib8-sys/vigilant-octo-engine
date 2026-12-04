@@ -19,6 +19,62 @@ USER_AGENT = (
 )
 
 SKIP_DOMAINS = ("login.", "accounts.", "youtube.com", "facebook.com", "instagram.com")
+WEAK_SERP_DOMAINS = (
+    "reddit.com",
+    "quora.com",
+    "medium.com",
+    "stackexchange.com",
+    "stackoverflow.com",
+    "pinterest.com",
+    "tumblr.com",
+    "answers.com",
+)
+
+
+def score_easy_win_from_serp(
+    serp_urls: list[str], competitors: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Compute an Easy-Win Opportunity Score (0..100) from forum/UGC presence and thin competitors."""
+    weak_domains_found = [
+        u for u in serp_urls if any(wd in u.lower() for wd in WEAK_SERP_DOMAINS)
+    ]
+    thin_competitors = [
+        c for c in competitors if c.get("word_count", 0) < 900 or c.get("table_count", 0) == 0
+    ]
+
+    forum_bonus = min(45, len(weak_domains_found) * 18)
+    thin_bonus = min(35, len(thin_competitors) * 12)
+    base = 20 if serp_urls else 35
+    score = min(100, base + forum_bonus + thin_bonus)
+
+    if score >= 70:
+        label = "🟢 Easy Win (High Opportunity)"
+    elif score >= 45:
+        label = "🟡 Medium Competition"
+    else:
+        label = "🔴 High Authority SERP"
+
+    return {
+        "easy_win_score": score,
+        "difficulty_label": label,
+        "forum_ugc_hits": len(weak_domains_found),
+        "weak_urls": weak_domains_found[:5],
+        "thin_competitors_count": len(thin_competitors),
+    }
+
+
+async def scan_easy_win_opportunity(keyword: str, limit: int = 6) -> dict[str, Any]:
+    """Scan live SERP results for weak forum/UGC or thin-content rankings to spot Easy Wins."""
+    spy_res = await spy_on_niche_competitors(query=keyword, limit=min(limit, 4))
+    urls = [c["url"] for c in spy_res.get("competitors", [])]
+    eval_res = score_easy_win_from_serp(urls, spy_res.get("competitors", []))
+    return {
+        "keyword": keyword,
+        **eval_res,
+        "avg_competitor_words": spy_res.get("avg_competitor_words", 0),
+        "recommended_word_count": spy_res.get("recommended_word_count", 1450),
+        "outrank_title": spy_res.get("outrank_blueprint", {}).get("winning_title_idea", ""),
+    }
 
 
 async def _scrape_competitor_page(client: httpx.AsyncClient, url: str, fallback_title: str) -> dict[str, Any] | None:

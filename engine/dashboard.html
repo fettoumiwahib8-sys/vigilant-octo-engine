@@ -119,6 +119,7 @@
       <div class="form-row">
         <input id="seoKwInput" type="text" placeholder="Enter keyword (e.g. morning routine for better sleep)" />
         <button class="btn btn-purple" onclick="runSeoPaaLab()">Mine Google PAA &amp; Entities</button>
+        <button class="btn btn-green" onclick="runEasyWinCheck()">🟢 Check Easy-Win Difficulty</button>
         <button class="btn btn-amber" onclick="runCompetitorSpy()">🕵️ Spy on Top Competitors</button>
       </div>
       <pre id="seoLabBox">Enter a keyword above to extract live Google People Also Ask questions and NLP Semantic Entities.</pre>
@@ -149,6 +150,7 @@
         <button class="btn btn-purple" onclick="runPromoPack()">Generate Promo Pack</button>
         <button class="btn btn-amber" onclick="runPinterestPin()">Preview Pinterest Pin (1000x1500)</button>
         <button class="btn btn-green" onclick="runGscTest()">Run GSC Analyzer (Demo)</button>
+        <button class="btn" onclick="loadStrikingCandidates()">⚡ Striking Distance Refresh List</button>
       </div>
       <div class="grid-2" style="margin-top:14px;">
         <pre id="studioBox" style="margin-top:0;">Enter a keyword above and click any Growth Studio button.</pre>
@@ -598,6 +600,34 @@
         box.textContent = JSON.stringify(await res.json(), null, 2);
       } catch (err) {
         box.textContent = 'Competitor Spy Error: ' + err.message;
+      }
+    }
+
+    async function runEasyWinCheck() {
+      const box = document.getElementById('seoLabBox');
+      const kw = document.getElementById('seoKwInput').value.trim() || document.getElementById('kwInput').value.trim();
+      if (!kw) { box.textContent = 'Enter a keyword first.'; return; }
+      box.textContent = `🟢 Checking Easy-Win & Forum Gap score for "${kw}"...`;
+      try {
+        const res = await fetch('/seo/easy-win', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ query: kw, limit: 6 })
+        });
+        box.textContent = JSON.stringify(await res.json(), null, 2);
+      } catch (err) {
+        box.textContent = 'Easy-Win Error: ' + err.message;
+      }
+    }
+
+    async function loadStrikingCandidates() {
+      const box = document.getElementById('studioBox');
+      const site_id = document.getElementById('siteSelect').value;
+      box.textContent = `Loading published articles for ${site_id} ready for Striking Distance refresh...`;
+      try {
+        const res = await fetch(`/pruner/published/${site_id}?limit=10`);
+        box.textContent = JSON.stringify(await res.json(), null, 2);
+      } catch (err) {
+        box.textContent = 'Refresh List Error: ' + err.message;
       }
     }
 
