@@ -506,6 +506,23 @@ def get_related_published_links(site_id: str, keyword: str, limit: int = 4) -> l
     return [item for _, item in scored[:limit]]
 
 
+def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
+    """Return recent published articles for a site from published_ledger."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, title, post_url, keyword, status, word_count, quality_score, created_at
+            FROM published_ledger
+            WHERE site_id = ?
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (site_id, limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def get_stale_articles(site_id: str, older_than_days: int = 60, limit: int = 10) -> list[dict]:
     """Find articles that have not been refreshed within older_than_days."""
     init_db()
@@ -747,6 +764,23 @@ def get_related_published_links(site_id: str, keyword: str, limit: int = 4) -> l
 
     scored.sort(key=lambda x: x[0], reverse=True)
     return [item for _, item in scored[:limit]]
+
+
+def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
+    """Return recent published articles for a site from published_ledger."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, title, post_url, keyword, status, word_count, quality_score, created_at
+            FROM published_ledger
+            WHERE site_id = ?
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (site_id, limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
 
 
 def list_queue(site_id: str | None = None, limit: int = 30) -> list[dict]:
@@ -998,6 +1032,23 @@ def get_related_published_links(site_id: str, keyword: str, limit: int = 4) -> l
 
     scored.sort(key=lambda x: x[0], reverse=True)
     return [item for _, item in scored[:limit]]
+
+
+def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
+    """Return recent published articles for a site from published_ledger."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, title, post_url, keyword, status, word_count, quality_score, created_at
+            FROM published_ledger
+            WHERE site_id = ?
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (site_id, limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
 
 
 def _tokenize(text: str) -> set[str]:
@@ -1329,6 +1380,23 @@ def get_related_published_links(site_id: str, keyword: str, limit: int = 4) -> l
     return [item for _, item in scored[:limit]]
 
 
+def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
+    """Return recent published articles for a site from published_ledger."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, title, post_url, keyword, status, word_count, quality_score, created_at
+            FROM published_ledger
+            WHERE site_id = ?
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (site_id, limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def is_image_used(source_url: str = "", image_hash: str = "") -> bool:
     """Check if an image URL or content SHA256 hash has already been used."""
     init_db()
@@ -1653,6 +1721,23 @@ def get_related_published_links(site_id: str, keyword: str, limit: int = 4) -> l
     return [item for _, item in scored[:limit]]
 
 
+def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
+    """Return recent published articles for a site from published_ledger."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, title, post_url, keyword, status, word_count, quality_score, created_at
+            FROM published_ledger
+            WHERE site_id = ?
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (site_id, limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def add_digital_products(site_id: str, products: list[dict]) -> int:
     """Insert digital products into the site's catalog (ignoring duplicate product_url)."""
     init_db()
@@ -1876,3 +1961,20 @@ def get_related_published_links(site_id: str, keyword: str, limit: int = 4) -> l
 
     scored.sort(key=lambda x: x[0], reverse=True)
     return [item for _, item in scored[:limit]]
+
+
+def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
+    """Return recent published articles for a site from published_ledger."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, title, post_url, keyword, status, word_count, quality_score, created_at
+            FROM published_ledger
+            WHERE site_id = ?
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (site_id, limit),
+        ).fetchall()
+    return [dict(r) for r in rows]

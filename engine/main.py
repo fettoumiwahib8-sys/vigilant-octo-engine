@@ -626,7 +626,7 @@ async def api_seo_easy_win(req: CompetitorSpyRequest) -> dict:
 def api_pruner_published(site_id: str, limit: int = 10) -> dict:
     """List published articles for a site ready for Striking Distance refresh."""
     get_site(site_id)
-    return {"site_id": site_id, "articles": storage.get_recent_articles(site_id=site_id, limit=limit)}
+    return {"site_id": site_id, "articles": storage.get_published_articles(site_id=site_id, limit=limit)}
 
 
 class SeoPaaRequest(BaseModel):
