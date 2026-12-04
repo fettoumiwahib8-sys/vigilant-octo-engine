@@ -11,7 +11,7 @@ import httpx
 from models import ArticleDraft
 from quality_gate import extract_h2_queries, inject_in_article_images
 from sites import SiteConfig
-from static_theme import render_article_page, render_index_page
+from static_theme import TRUST_PAGE_NAMES, render_article_page, render_index_page, render_trust_pages
 
 STATIC_SITES_DIR = Path(__file__).resolve().parent / "data" / "static_sites"
 DOCS_SITES_DIR = Path(__file__).resolve().parent.parent / "docs" / "sites"
@@ -355,9 +355,10 @@ def publish_to_static_site(
     )
     (site_dir / f"{draft.slug}.html").write_text(page_html, encoding="utf-8")
 
-    # Rebuild responsive magazine index.html & sitemap.xml from all generated article pages
+    # Rebuild responsive magazine index.html, trust pages & sitemap.xml from all generated article pages
+    render_trust_pages(site_dir, site.niche_name, site.target_audience, base_url)
     article_files = sorted(
-        (p for p in site_dir.glob("*.html") if p.name not in ("index.html",)),
+        (p for p in site_dir.glob("*.html") if p.name not in TRUST_PAGE_NAMES),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )

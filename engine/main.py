@@ -35,7 +35,7 @@ from publisher import build_and_inject_in_article_images, notify_indexnow, publi
 from quality_gate import enhance_article_ux, evaluate_draft, inject_affiliate_links, inject_faq_schema
 from research import build_research_brief, fetch_super_trends, fetch_trend_topics
 from seo_optimizer import audit_article_seo, fetch_paa_questions, fetch_semantic_entities
-from sites import SiteConfig, add_site_to_registry, get_site, load_sites
+from sites import SiteConfig, add_site_to_registry, get_site, load_sites, next_available_site_id, upsert_site_slot
 import storage
 
 app = FastAPI(
@@ -604,25 +604,26 @@ async def api_seo_paa(req: SeoPaaRequest) -> dict:
 class LaunchNicheSiteRequest(BaseModel):
     micro_niche: str
     domain: str = ""
-    publish_platform: str = "blogger"
+    publish_platform: str = "github_pages"
     pinterest_boards: list[str] = []
     starter_keywords: list[str] = []
 
 
 @app.post("/sites/launch-from-niche")
 def api_launch_site_from_niche(req: LaunchNicheSiteRequest) -> dict:
-    """1-click create a new site in sites.json from a Micro-Niche Radar card & seed its queue."""
+    """1-click create a new GitHub Pages site in sites.json from a Micro-Niche Radar card & seed its queue."""
     import re as _re
 
-    existing = load_sites()
-    next_num = len(existing) + 1
-    site_id = f"site-{next_num:02d}"
-    while any(s.site_id == site_id for s in existing):
-        next_num += 1
-        site_id = f"site-{next_num:02d}"
+    site_id = next_available_site_id()
+    platform = req.publish_platform if req.publish_platform in ("wordpress", "blogger", "github_pages") else "github_pages"
+    if req.domain.strip():
+        domain = req.domain.strip()
+    elif platform == "github_pages":
+        domain = f"fettoumiwahib8-sys.github.io/vigilant-octo-engine/sites/{site_id}"
+    else:
+        slug = _re.sub(r"[^a-z0-9]+", "-", req.micro_niche.lower()).strip("-")[:35] or site_id
+        domain = f"{slug}.blogspot.com"
 
-    slug = _re.sub(r"[^a-z0-9]+", "-", req.micro_niche.lower()).strip("-")[:35] or site_id
-    domain = req.domain.strip() or f"{slug}.blogspot.com"
     boards = [
         {
             "id": f"board-{i+1}",
@@ -635,24 +636,26 @@ def api_launch_site_from_niche(req: LaunchNicheSiteRequest) -> dict:
     ]
     new_site = SiteConfig(
         site_id=site_id,
-        enabled=False,
+        enabled=(platform == "github_pages"),
         account_type="blog",
-        publish_platform=req.publish_platform if req.publish_platform in ("wordpress", "blogger", "github_pages") else "blogger",
+        publish_platform=platform,
         domain=domain,
         niche_name=req.micro_niche,
         target_audience=f"Readers interested in {req.micro_niche}",
         qdrant_collection=f"beast_{site_id.replace('-', '_')}",
         niche_keywords=req.starter_keywords[:5],
         pinterest_boards=boards,
-        default_publish_status="draft",
+        default_publish_status="publish" if platform == "github_pages" else "draft",
+        daily_publish_limit=5,
+        pinterest_daily_limit=3,
     )
     try:
-        created = add_site_to_registry(new_site)
+        created = upsert_site_slot(new_site)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     added_kws = storage.enqueue_keywords(site_id, req.starter_keywords[:5], category="Guides")
-    return {"status": "created_disabled_ready_for_keys", "site": created.model_dump(), "queued_keywords": added_kws}
+    return {"status": "launched_ready" if created.enabled else "created_disabled_ready_for_keys", "site": created.model_dump(), "queued_keywords": added_kws}
 
 
 class SeoAuditRequest(BaseModel):

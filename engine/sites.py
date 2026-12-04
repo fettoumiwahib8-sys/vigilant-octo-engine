@@ -97,3 +97,40 @@ def add_site_to_registry(new_site: SiteConfig) -> SiteConfig:
     payload = {"sites": [s.model_dump() for s in existing] + [new_site.model_dump()]}
     target.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     return new_site
+
+
+def next_available_site_id() -> str:
+    """Return the first disabled placeholder site_id (e.g. site-03) or next sequential id."""
+    existing = load_sites()
+    for s in existing:
+        if not s.enabled and s.domain in ("", "example.com", "placeholder.example.com"):
+            return s.site_id
+    next_num = len(existing) + 1
+    candidate = f"site-{next_num:02d}"
+    while any(s.site_id == candidate for s in existing):
+        next_num += 1
+        candidate = f"site-{next_num:02d}"
+    return candidate
+
+
+def upsert_site_slot(new_site: SiteConfig) -> SiteConfig:
+    """Replace an existing disabled placeholder slot or append a new site within MAX_SITES."""
+    target = SITES_FILE if SITES_FILE.exists() else FALLBACK_SITES_FILE
+    existing = load_sites() if target.exists() else []
+    replaced = False
+    out: list[dict] = []
+    for s in existing:
+        if s.site_id == new_site.site_id and not s.enabled and s.domain in ("", "example.com", "placeholder.example.com"):
+            out.append(new_site.model_dump())
+            replaced = True
+        else:
+            out.append(s.model_dump())
+    if not replaced:
+        if len(existing) >= MAX_SITES:
+            raise ValueError(f"Portfolio cap reached ({MAX_SITES} sites max).")
+        if any(s.site_id == new_site.site_id for s in existing):
+            raise ValueError(f"Site '{new_site.site_id}' already exists.")
+        out.append(new_site.model_dump())
+
+    target.write_text(json.dumps({"sites": out}, indent=2, ensure_ascii=False), encoding="utf-8")
+    return new_site

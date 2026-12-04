@@ -163,6 +163,8 @@ def render_article_page(
       <a class="brand" href="index.html"><span class="brand-dot"></span>{escape(site_name)}</a>
       <nav class="nav-links">
         <a href="index.html">All Guides</a>
+        <a href="about.html">About</a>
+        <a href="contact.html">Contact</a>
         <a href="sitemap.xml">Sitemap</a>
       </nav>
     </div>
@@ -196,7 +198,7 @@ def render_article_page(
   </div>
 
   <footer class="footer">
-    © {datetime.now(timezone.utc).year} {escape(site_name)} · Independent Practical Guides · <a href="sitemap.xml" style="color:inherit;">Sitemap</a>
+    © {datetime.now(timezone.utc).year} {escape(site_name)} · <a href="about.html" style="color:inherit;">About</a> · <a href="privacy.html" style="color:inherit;">Privacy Policy</a> · <a href="contact.html" style="color:inherit;">Contact</a> · <a href="sitemap.xml" style="color:inherit;">Sitemap</a>
   </footer>
   <script>
     window.addEventListener('scroll', () => {{
@@ -254,6 +256,9 @@ def render_index_page(
       <a class="brand" href="index.html"><span class="brand-dot"></span>{escape(site_name)}</a>
       <nav class="nav-links">
         <a href="index.html">Home</a>
+        <a href="about.html">About</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="contact.html">Contact</a>
         <a href="sitemap.xml">Sitemap</a>
       </nav>
     </div>
@@ -274,10 +279,51 @@ def render_index_page(
   </main>
 
   <footer class="footer">
-    © {datetime.now(timezone.utc).year} {escape(site_name)} · Built for Speed, Clarity &amp; Reader Trust · <a href="sitemap.xml" style="color:inherit;">Sitemap</a>
+    © {datetime.now(timezone.utc).year} {escape(site_name)} · <a href="about.html" style="color:inherit;">About</a> · <a href="privacy.html" style="color:inherit;">Privacy Policy</a> · <a href="contact.html" style="color:inherit;">Contact</a> · <a href="sitemap.xml" style="color:inherit;">Sitemap</a>
   </footer>
 </body>
 </html>"""
+
+
+TRUST_PAGE_NAMES = ("index.html", "about.html", "privacy.html", "contact.html")
+
+
+def render_trust_pages(site_dir: Path, site_name: str, target_audience: str, base_url: str) -> None:
+    """Generate AdSense & E-E-A-T compliant About, Privacy Policy, and Contact pages."""
+    year = datetime.now(timezone.utc).year
+    pages = {
+        "about.html": (
+            f"About {site_name}",
+            f"<h2>Our Mission</h2><p><strong>{escape(site_name)}</strong> publishes practical, research-backed guides for {escape(target_audience)}. Every article is structured from verified references, real-world constraints, and transparent trade-offs.</p>"
+            "<h2>Editorial &amp; Review Standards</h2><p>We update guides regularly to reflect current product specs, safety guidelines, and pricing. Articles may include affiliate links at zero extra cost to readers.</p>",
+        ),
+        "privacy.html": (
+            f"Privacy Policy — {site_name}",
+            f"<h2>Information We Collect</h2><p>{escape(site_name)} operates as an informational static publication. We do not sell personal data or require account registration to read guides.</p>"
+            "<h2>Cookies &amp; Analytics</h2><p>Third-party advertising or analytics partners (such as Google AdSense or Pinterest tags) may use cookies in accordance with their respective privacy policies. You can disable cookies in your browser settings at any time.</p>"
+            "<h2>Affiliate Disclosure</h2><p>Some outbound links on this site may be affiliate links, meaning we may earn a small commission if you purchase through them.</p>",
+        ),
+        "contact.html": (
+            f"Contact {site_name}",
+            f"<h2>Get in Touch</h2><p>Have a correction, question, or partnership inquiry for <strong>{escape(site_name)}</strong>? Reach our editorial team via our <a href='{escape(base_url)}/index.html'>main publication hub</a>.</p>"
+            "<p>We review reader feedback and technical corrections within 48 business hours.</p>",
+        ),
+    }
+    for fname, (heading, body) in pages.items():
+        html = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{escape(heading)}</title><style>{ARTICLE_CSS}</style></head>
+<body>
+  <header class="topbar"><div class="topbar-inner">
+    <a class="brand" href="index.html"><span class="brand-dot"></span>{escape(site_name)}</a>
+    <nav class="nav-links"><a href="index.html">Home</a><a href="about.html">About</a><a href="privacy.html">Privacy</a><a href="contact.html">Contact</a></nav>
+  </div></header>
+  <main class="container" style="max-width:860px;">
+    <div class="article-main"><h1>{escape(heading)}</h1>{body}</div>
+  </main>
+  <footer class="footer">© {year} {escape(site_name)} · <a href="index.html" style="color:inherit;">Home</a> · <a href="sitemap.xml" style="color:inherit;">Sitemap</a></footer>
+</body></html>"""
+        (site_dir / fname).write_text(html, encoding="utf-8")
 
 
 def restyle_existing_site(site_id: str = "site-02") -> list[str]:
@@ -288,7 +334,7 @@ def restyle_existing_site(site_id: str = "site-02") -> list[str]:
     site = get_site(site_id)
     site_dir = Path(__file__).resolve().parent.parent / "docs" / "sites" / site_id
     article_files = sorted(
-        (p for p in site_dir.glob("*.html") if p.name != "index.html"),
+        (p for p in site_dir.glob("*.html") if p.name not in TRUST_PAGE_NAMES),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )
@@ -352,4 +398,5 @@ def restyle_existing_site(site_id: str = "site-02") -> list[str]:
         ),
         encoding="utf-8",
     )
+    render_trust_pages(site_dir, site.niche_name, site.target_audience, f"https://{site.domain}".rstrip("/"))
     return updated

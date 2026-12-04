@@ -365,6 +365,9 @@ class BeastPlatformTests(unittest.TestCase):
         site_dir = STATIC_SITES_DIR / "site-gh-test"
         self.assertTrue((site_dir / "morning-routine-guide-2026.html").is_file())
         self.assertTrue((site_dir / "index.html").is_file())
+        self.assertTrue((site_dir / "about.html").is_file())
+        self.assertTrue((site_dir / "privacy.html").is_file())
+        self.assertTrue((site_dir / "contact.html").is_file())
         self.assertTrue((site_dir / "sitemap.xml").is_file())
         self.assertTrue((site_dir / "images" / "morning-routine-guide-2026.webp").is_file())
 
