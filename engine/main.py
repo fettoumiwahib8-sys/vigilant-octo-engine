@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 
 from agents import fix_article_draft, run_writer_pipeline
+from competitor_spy import spy_on_niche_competitors
 from config import settings
 from digital_products import (
     export_digital_products_pinterest_csv,
@@ -579,6 +580,17 @@ def api_niche_radar_daily(limit: int = 10) -> dict:
 async def api_niche_radar_dominance_scan(limit_per_category: int = 2) -> dict:
     """Scan all 5 evergreen categories concurrently and rank the Global Top Micro-Niches."""
     return await dominance_scan(limit_per_category=limit_per_category)
+
+
+class CompetitorSpyRequest(BaseModel):
+    query: str
+    limit: int = 4
+
+
+@app.post("/niche-radar/competitor-spy")
+async def api_competitor_spy(req: CompetitorSpyRequest) -> dict:
+    """Scrape top ranking competitors for a niche/keyword and generate an Outrank Blueprint."""
+    return await spy_on_niche_competitors(query=req.query, limit=req.limit)
 
 
 class SeoPaaRequest(BaseModel):

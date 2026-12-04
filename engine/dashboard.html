@@ -119,6 +119,7 @@
       <div class="form-row">
         <input id="seoKwInput" type="text" placeholder="Enter keyword (e.g. morning routine for better sleep)" />
         <button class="btn btn-purple" onclick="runSeoPaaLab()">Mine Google PAA &amp; Entities</button>
+        <button class="btn btn-amber" onclick="runCompetitorSpy()">🕵️ Spy on Top Competitors</button>
       </div>
       <pre id="seoLabBox">Enter a keyword above to extract live Google People Also Ask questions and NLP Semantic Entities.</pre>
     </div>
@@ -513,12 +514,13 @@
           <div style="font-size:12px; color:var(--amber);">💡 Digital Product: ${n.digital_product_idea || '-'}</div>
           <div style="display:flex; flex-wrap:wrap; gap:6px;">${boardsHtml}</div>
           <div class="pill-list" style="margin-top:4px;">${kwHtml}</div>
-          <div style="margin-top:6px;">
+          <div style="margin-top:6px; display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn btn-sm btn-green" onclick='launchSiteFromNiche(${JSON.stringify({
               micro_niche: n.micro_niche,
               pinterest_boards: n.pinterest_boards || [],
               starter_keywords: n.starter_keywords || []
             }).replace(/'/g, "&#39;")})'>⚡ Launch as New Site</button>
+            <button class="btn btn-sm btn-amber" onclick="spyFromCard('${n.micro_niche.replace(/'/g, "\\'")}')">🕵️ Spy Competitors</button>
           </div>
         `;
         grid.appendChild(card);
@@ -555,6 +557,28 @@
         box.textContent = JSON.stringify(await res.json(), null, 2);
       } catch (err) {
         box.textContent = 'SEO Lab Error: ' + err.message;
+      }
+    }
+
+    function spyFromCard(nicheName) {
+      document.getElementById('seoKwInput').value = nicheName;
+      runCompetitorSpy();
+      document.getElementById('seoLabBox').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function runCompetitorSpy() {
+      const box = document.getElementById('seoLabBox');
+      const kw = document.getElementById('seoKwInput').value.trim() || document.getElementById('kwInput').value.trim();
+      if (!kw) { box.textContent = 'Enter a niche or keyword first.'; return; }
+      box.textContent = `🕵️ Spying on top ranking competitors for "${kw}"...`;
+      try {
+        const res = await fetch('/niche-radar/competitor-spy', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ query: kw, limit: 4 })
+        });
+        box.textContent = JSON.stringify(await res.json(), null, 2);
+      } catch (err) {
+        box.textContent = 'Competitor Spy Error: ' + err.message;
       }
     }
 

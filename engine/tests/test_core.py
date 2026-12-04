@@ -504,6 +504,32 @@ class BeastPlatformTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     sites.add_site_to_registry(created)
 
+    def test_competitor_spy_page_dissection(self) -> None:
+        import asyncio
+        from unittest.mock import AsyncMock, MagicMock
+        from competitor_spy import _scrape_competitor_page
+
+        html = (
+            "<html><head><title>Top Solar Guide</title></head><body>"
+            "<h2>Panel Sizing</h2><h2>MPPT Setup</h2><h2>Inverter</h2><h2>Costs</h2><h2>FAQs</h2>"
+            "<table><tr><th>Item</th><th>Price</th></tr><tr><td>Panel</td><td>$200</td></tr></table>"
+            "<p>" + ("solar " * 1600) + "</p></body></html>"
+        )
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {"content-type": "text/html; charset=utf-8"}
+        mock_resp.text = html
+
+        mock_client = MagicMock()
+        mock_client.get = AsyncMock(return_value=mock_resp)
+
+        res = asyncio.run(_scrape_competitor_page(mock_client, "https://example.com/solar", "Fallback"))
+        self.assertIsNotNone(res)
+        self.assertEqual(res["title"], "Top Solar Guide")
+        self.assertEqual(res["h2_count"], 5)
+        self.assertEqual(res["table_count"], 1)
+        self.assertGreaterEqual(res["word_count"], 1500)
+
 
 if __name__ == "__main__":
     unittest.main()
