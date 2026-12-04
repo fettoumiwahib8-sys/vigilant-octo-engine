@@ -645,6 +645,45 @@ class BeastPlatformTests(unittest.TestCase):
         self.assertEqual(actions["ivt_bomb"], "PAUSE_IVT")
         self.assertEqual(actions["loser_ad"], "KILL_LOSS")
 
+    def test_pro_super_radar_multi_geo_and_rpm_scoring(self) -> None:
+        import asyncio
+        from unittest.mock import patch
+        import radar
+
+        comm = radar.score_trend_commercial_potential("Solar Battery Tax Credit Cost 2026", 40.0)
+        self.assertEqual(comm["rpm_tier"], "$$$ High-RPM Arbitrage")
+        self.assertEqual(comm["recommended_format"], "Arbitrage / RSOC Bridge")
+        self.assertGreaterEqual(comm["commercial_bonus"], 24.0)
+
+        async def fake_fetch_feed(client, url: str):
+            if "geo=US" in url:
+                return url, [
+                    {"title": "Solar Battery Rebate Cost 2026", "link": "https://example.com/us-solar"},
+                    {"title": "NBA Lakers Box Score Highlights", "link": "https://example.com/nba"},
+                ]
+            if "geo=GB" in url:
+                return url, [
+                    {"title": "Solar Battery Rebate Cost 2026", "link": "https://example.com/gb-solar"},
+                ]
+            return url, []
+
+        with patch("radar._fetch_feed", side_effect=fake_fetch_feed):
+            results = asyncio.run(
+                radar.scan_super_radar(
+                    rss_urls=[],
+                    niche_keywords=["solar", "battery"],
+                    include_google_trends=True,
+                    limit_per_feed=5,
+                )
+            )
+
+        self.assertEqual(len(results), 1)
+        top = results[0]
+        self.assertEqual(top["keyword"], "Solar Battery Rebate Cost 2026")
+        self.assertEqual(top["geos"], ["GB", "US"])
+        self.assertEqual(top["rpm_tier"], "$$$ High-RPM Arbitrage")
+        self.assertGreaterEqual(top["heat_score"], 60.0)
+
 
 if __name__ == "__main__":
     unittest.main()

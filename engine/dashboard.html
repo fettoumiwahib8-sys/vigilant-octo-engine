@@ -598,11 +598,17 @@
         const topics = data.fresh_topics || [];
         out.textContent = `Super Radar found ${topics.length} fresh topics for ${site_id}.`;
         if (topics.length) {
-          let html = '<div class="table-wrap"><table><thead><tr><th>Heat</th><th>Trending Topic</th><th>Actions</th></tr></thead><tbody>';
-          for (const t of topics.slice(0, 8)) {
+          let html = '<div class="table-wrap"><table><thead><tr><th>Heat</th><th>Tier-1 Geos</th><th>RPM Tier</th><th>Format</th><th>Trending Topic</th><th>Actions</th></tr></thead><tbody>';
+          for (const t of topics.slice(0, 10)) {
             const safeKw = t.keyword.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+            const geos = (t.geos || ['US']).join(', ');
+            const rpmTier = t.rpm_tier || '$ General';
+            const fmt = t.recommended_format || 'Trend';
             html += `<tr>
               <td><span class="badge warn">${t.heat_score}</span></td>
+              <td><span class="badge off">${geos}</span></td>
+              <td><span class="badge on">${rpmTier}</span></td>
+              <td style="font-size:12px; color:var(--muted);">${fmt}</td>
               <td><a href="${t.source_url || '#'}" target="_blank" style="color:var(--text)">${t.keyword}</a></td>
               <td style="white-space:nowrap;">
                 <button class="btn btn-sm" onclick="setKeyword('${safeKw}')">Use</button>
