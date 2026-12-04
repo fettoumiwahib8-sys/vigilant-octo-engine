@@ -143,7 +143,7 @@ And weave in ALL relevant internal links using descriptive anchor text:
 8. FAQs & Key Takeaways: End with an FAQ section answering:
 {faqs_text}
 9. Zero AI Clichés: Write like a pragmatic practitioner. NEVER use generic filler ("In today's fast-paced world", "In today's digital age", "delve into", "game-changer", "revolutionize", "tapestry of", "in conclusion,", "let's dive in", "look no further", "navigating the").
-10. Word count target: at least {settings.min_word_count} words.
+10. Word count target: at least {settings.min_word_count + 250} words of practical, detailed guidance so it comfortably exceeds {settings.min_word_count} words.
 
 Return STRICT JSON with keys:
 - "title": Compelling, accurate H1 title (55-68 chars) suitable for Google Discover (no misleading clickbait).
