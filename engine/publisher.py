@@ -11,6 +11,7 @@ import httpx
 from models import ArticleDraft
 from quality_gate import extract_h2_queries, inject_in_article_images
 from sites import SiteConfig
+from static_theme import render_article_page, render_index_page
 
 STATIC_SITES_DIR = Path(__file__).resolve().parent / "data" / "static_sites"
 DOCS_SITES_DIR = Path(__file__).resolve().parent.parent / "docs" / "sites"
@@ -330,76 +331,46 @@ def publish_to_static_site(
 
     base_url = f"https://{site.domain}".rstrip("/")
     page_url = f"{base_url}/{draft.slug}.html"
-    og_image_tag = ""
+    og_img_url = ""
     featured_html = ""
     if image_data:
         img_bytes, alt_text = image_data
         (img_dir / f"{draft.slug}.webp").write_bytes(img_bytes)
         og_img_url = f"{base_url}/images/{draft.slug}.webp"
-        og_image_tag = f'  <meta property="og:image" content="{escape(og_img_url)}" />'
         featured_html = (
-            f'<figure style="margin:18px 0;"><img src="images/{escape(draft.slug)}.webp" '
+            f'<figure style="margin:0 0 24px 0;"><img src="images/{escape(draft.slug)}.webp" '
             f'alt="{escape(alt_text)}" style="width:100%;height:auto;border-radius:12px;" /></figure>'
         )
 
-    page_html = "\n".join(
-        [
-            "<!DOCTYPE html>",
-            '<html lang="en">',
-            "<head>",
-            '  <meta charset="UTF-8" />',
-            '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />',
-            '  <meta name="robots" content="max-image-preview:large" />',
-            f"  <title>{escape(draft.meta_title or draft.title)}</title>",
-            f'  <meta name="description" content="{escape(draft.meta_description)}" />',
-            f'  <meta property="og:type" content="article" />',
-            f'  <meta property="og:title" content="{escape(draft.title)}" />',
-            f'  <meta property="og:description" content="{escape(draft.meta_description)}" />',
-            f'  <meta property="og:url" content="{escape(page_url)}" />',
-            og_image_tag,
-            f'  <link rel="canonical" href="{escape(page_url)}" />',
-            "  <style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:860px;margin:0 auto;padding:24px 18px;line-height:1.75;color:#0f172a;background:#fff;}a{color:#1d4ed8;}table{width:100%;border-collapse:collapse;margin:18px 0;font-size:15px;}th,td{border:1px solid #cbd5e1;padding:10px 12px;text-align:left;}th{background:#f8fafc;}h1{line-height:1.25;font-size:clamp(26px,4vw,36px);}h2{margin-top:28px;color:#0f172a;}img{max-width:100%;height:auto;}</style>",
-            "</head>",
-            "<body>",
-            f'  <p style="font-size:14px;color:#475569;"><a href="index.html" style="font-weight:600;text-decoration:none;">← {escape(site.niche_name)}</a> · <span>{escape(category)}</span></p>',
-            f"  <h1>{escape(draft.title)}</h1>",
-            featured_html,
-            html_with_schema,
-            "</body>",
-            "</html>",
-        ]
+    page_html = render_article_page(
+        site_name=site.niche_name,
+        title=draft.title,
+        meta_title=draft.meta_title or draft.title,
+        meta_description=draft.meta_description,
+        category=category,
+        page_url=page_url,
+        og_img_url=og_img_url,
+        featured_html=featured_html,
+        body_html=html_with_schema,
     )
     (site_dir / f"{draft.slug}.html").write_text(page_html, encoding="utf-8")
 
-    # Rebuild responsive index.html & sitemap.xml from all generated article pages
+    # Rebuild responsive magazine index.html & sitemap.xml from all generated article pages
     article_files = sorted(
         (p for p in site_dir.glob("*.html") if p.name not in ("index.html",)),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
-    )
-    cards_html = "\n".join(
-        f'    <a class="card" href="{escape(p.name)}"><strong>{escape(p.stem.replace("-", " ").title())}</strong><span>Read full guide →</span></a>'
-        for p in article_files
     )
     verify_meta = (
         '<meta name="p:domain_verify" content="8582136f16a76f5e73573d6889490aeb"/>'
         if site.site_id == "site-02"
         else ""
     )
-    index_html = "\n".join(
-        [
-            "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8' />",
-            f"<title>{escape(site.niche_name)}</title>",
-            "<meta name='viewport' content='width=device-width, initial-scale=1.0' />",
-            verify_meta,
-            "<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:920px;margin:0 auto;padding:28px 18px;background:#f8fafc;color:#0f172a;}h1{margin-bottom:6px;}.sub{color:#475569;margin-bottom:24px;}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;}.card{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;text-decoration:none;color:#0f172a;}.card:hover{border-color:#2563eb;}.card span{color:#2563eb;font-size:14px;font-weight:600;}</style>",
-            "</head><body>",
-            f"<h1>{escape(site.niche_name)}</h1>",
-            f"<p class='sub'>{escape(site.target_audience)}</p>",
-            "<div class='grid'>",
-            cards_html,
-            "</div></body></html>",
-        ]
+    index_html = render_index_page(
+        site_name=site.niche_name,
+        target_audience=site.target_audience,
+        article_files=article_files,
+        verify_meta=verify_meta,
     )
     (site_dir / "index.html").write_text(index_html, encoding="utf-8")
 
