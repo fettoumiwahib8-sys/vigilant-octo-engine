@@ -131,13 +131,17 @@ async def run_site_cycle(site, memory: VectorMemory) -> dict:
         draft = await run_writer_pipeline(topic, brief, internal_links, site)
         quality = evaluate_draft(draft)
         seo_pre = audit_article_seo(draft, site_domain=site.domain, semantic_entities=semantic_entities)
+        seo_target = 85 if internal_links else 78
         for _ in range(2):
-            if quality.passed and seo_pre["seo_score"] >= 85:
+            if quality.passed and seo_pre["seo_score"] >= seo_target:
                 break
             combined_issues = list(dict.fromkeys([*quality.issues, *seo_pre["recommendations"][:4]]))
-            draft = await fix_article_draft(draft, combined_issues, site)
-            quality = evaluate_draft(draft)
-            seo_pre = audit_article_seo(draft, site_domain=site.domain, semantic_entities=semantic_entities)
+            try:
+                draft = await fix_article_draft(draft, combined_issues, site)
+                quality = evaluate_draft(draft)
+                seo_pre = audit_article_seo(draft, site_domain=site.domain, semantic_entities=semantic_entities)
+            except Exception:
+                break
 
         if not quality.passed:
             if queue_id:
@@ -252,7 +256,10 @@ async def main() -> None:
     enabled_sites = [s for s in load_sites() if s.enabled]
     results = []
     for site in enabled_sites:
-        results.append(await run_site_cycle(site, memory))
+        try:
+            results.append(await run_site_cycle(site, memory))
+        except Exception as exc:
+            results.append({"site_id": site.site_id, "status": "error", "error": str(exc)})
     print(json.dumps(results, indent=2, ensure_ascii=False))
 
 

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://fettoumiwahib8-sys.github.io/vigilant-octo-engine/sites/site-02/sitemap.xml

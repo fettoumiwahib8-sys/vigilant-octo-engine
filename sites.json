@@ -29,17 +29,38 @@
         {
           "board_id": "board-routines",
           "board_name": "Morning Routines & Daily Habits",
-          "topics": ["routine", "habits", "morning", "sleep", "productivity", "checklist"]
+          "topics": [
+            "routine",
+            "habits",
+            "morning",
+            "sleep",
+            "productivity",
+            "checklist"
+          ]
         },
         {
           "board_id": "board-fitness",
           "board_name": "Home Workout & Fitness Guides",
-          "topics": ["workout", "fitness", "exercise", "stretching", "strength", "yoga"]
+          "topics": [
+            "workout",
+            "fitness",
+            "exercise",
+            "stretching",
+            "strength",
+            "yoga"
+          ]
         },
         {
           "board_id": "board-wellness",
           "board_name": "Healthy Meal Prep & Wellness",
-          "topics": ["meal", "nutrition", "wellness", "hydration", "recovery", "ideas"]
+          "topics": [
+            "meal",
+            "nutrition",
+            "wellness",
+            "hydration",
+            "recovery",
+            "ideas"
+          ]
         }
       ],
       "rss_feeds": [
@@ -56,24 +77,70 @@
     },
     {
       "site_id": "site-02",
-      "enabled": false,
-      "domain": "example-smart-home.com",
-      "wp_url": "https://example-smart-home.com",
-      "wp_username": "admin",
+      "enabled": true,
+      "account_type": "blog",
+      "publish_platform": "github_pages",
+      "domain": "fettoumiwahib8-sys.github.io/vigilant-octo-engine/sites/site-02",
+      "wp_url": "",
+      "wp_username": "",
       "wp_app_password": "",
-      "niche_name": "Smart Home, DIY & Modern Living",
-      "target_audience": "US & UK homeowners and DIY enthusiasts",
-      "qdrant_collection": "articles_site_02",
+      "blogger_blog_id": "",
+      "blogger_oauth_token": "",
+      "niche_name": "Battery-Free Direct Solar Tiny Home",
+      "target_audience": "Tiny home owners and off-grid DIY builders",
+      "qdrant_collection": "beast_site_02",
       "indexnow_key": "",
       "onesignal_app_id": "",
       "onesignal_api_key": "",
       "postiz_integration_ids": [],
-      "daily_publish_limit": 15,
+      "webhook_url": "",
+      "daily_publish_limit": 5,
       "default_publish_status": "publish",
-      "rss_feeds": [
-        "https://www.reddit.com/r/smarthome/.rss"
+      "rss_feeds": [],
+      "niche_keywords": [
+        "direct solar power tiny home setup",
+        "off-grid living without batteries guide",
+        "solar panel sizing for tiny house",
+        "battery-free solar inverter wiring",
+        "sustainable tiny home energy checklist"
       ],
-      "niche_keywords": ["smart home", "home automation", "matter", "iot", "zigbee"]
+      "affiliate_rules": {},
+      "gsc_site_url": "",
+      "pinterest_access_token": "",
+      "pinterest_board_id": "",
+      "pinterest_boards": [
+        {
+          "id": "board-1",
+          "name": "Off-Grid Solar Systems",
+          "slug": "off-grid-solar-systems",
+          "keywords": [
+            "solar",
+            "off-grid",
+            "battery-free"
+          ]
+        },
+        {
+          "id": "board-2",
+          "name": "Tiny Home Energy Solutions",
+          "slug": "tiny-home-energy-solutions",
+          "keywords": [
+            "tiny home",
+            "energy",
+            "inverter"
+          ]
+        },
+        {
+          "id": "board-3",
+          "name": "DIY Solar Wiring Diagrams",
+          "slug": "diy-solar-wiring-diagrams",
+          "keywords": [
+            "wiring",
+            "diagram",
+            "panel"
+          ]
+        }
+      ],
+      "pinterest_daily_limit": 3
     },
     {
       "site_id": "site-03",
@@ -94,7 +161,13 @@
       "rss_feeds": [
         "https://www.reddit.com/r/electricvehicles/.rss"
       ],
-      "niche_keywords": ["electric vehicle", "ev charging", "tesla", "battery", "hybrid"]
+      "niche_keywords": [
+        "electric vehicle",
+        "ev charging",
+        "tesla",
+        "battery",
+        "hybrid"
+      ]
     },
     {
       "site_id": "site-04",
@@ -113,7 +186,13 @@
       "daily_publish_limit": 15,
       "default_publish_status": "publish",
       "rss_feeds": [],
-      "niche_keywords": ["personal finance", "investing", "budgeting", "passive income", "etf"]
+      "niche_keywords": [
+        "personal finance",
+        "investing",
+        "budgeting",
+        "passive income",
+        "etf"
+      ]
     },
     {
       "site_id": "site-05",
@@ -132,7 +211,13 @@
       "daily_publish_limit": 15,
       "default_publish_status": "publish",
       "rss_feeds": [],
-      "niche_keywords": ["cybersecurity", "vpn", "data privacy", "password manager", "ransomware"]
+      "niche_keywords": [
+        "cybersecurity",
+        "vpn",
+        "data privacy",
+        "password manager",
+        "ransomware"
+      ]
     },
     {
       "site_id": "site-06",
@@ -151,7 +236,13 @@
       "daily_publish_limit": 15,
       "default_publish_status": "publish",
       "rss_feeds": [],
-      "niche_keywords": ["longevity", "nutrition", "home workout", "protein", "sleep"]
+      "niche_keywords": [
+        "longevity",
+        "nutrition",
+        "home workout",
+        "protein",
+        "sleep"
+      ]
     },
     {
       "site_id": "site-07",
@@ -170,7 +261,13 @@
       "daily_publish_limit": 15,
       "default_publish_status": "publish",
       "rss_feeds": [],
-      "niche_keywords": ["b2b saas", "crm", "no-code", "workflow automation", "project management"]
+      "niche_keywords": [
+        "b2b saas",
+        "crm",
+        "no-code",
+        "workflow automation",
+        "project management"
+      ]
     },
     {
       "site_id": "site-08",
@@ -189,7 +286,13 @@
       "daily_publish_limit": 15,
       "default_publish_status": "publish",
       "rss_feeds": [],
-      "niche_keywords": ["digital nomad", "carry-on backpack", "travel tech", "remote work", "packing"]
+      "niche_keywords": [
+        "digital nomad",
+        "carry-on backpack",
+        "travel tech",
+        "remote work",
+        "packing"
+      ]
     },
     {
       "site_id": "site-09",
@@ -208,7 +311,13 @@
       "daily_publish_limit": 15,
       "default_publish_status": "publish",
       "rss_feeds": [],
-      "niche_keywords": ["dog nutrition", "pet tech", "cat care", "gps collar", "dog training"]
+      "niche_keywords": [
+        "dog nutrition",
+        "pet tech",
+        "cat care",
+        "gps collar",
+        "dog training"
+      ]
     },
     {
       "site_id": "site-10",
@@ -227,7 +336,13 @@
       "daily_publish_limit": 15,
       "default_publish_status": "publish",
       "rss_feeds": [],
-      "niche_keywords": ["solar power", "off-grid", "urban gardening", "home battery", "hydroponics"]
+      "niche_keywords": [
+        "solar power",
+        "off-grid",
+        "urban gardening",
+        "home battery",
+        "hydroponics"
+      ]
     }
   ]
 }
