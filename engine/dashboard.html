@@ -3,264 +3,508 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Smart Blogging Beast — 10-Site Command Center</title>
+  <title>Beast Engine OS — SaaS Traffic &amp; Arbitrage Platform</title>
   <style>
     :root {
-      --bg: #0b0f19; --card: #131a2a; --border: #222d45;
-      --text: #e6edf7; --muted: #8b9bb4; --accent: #3b82f6;
-      --green: #10b981; --amber: #f59e0b; --red: #ef4444; --purple: #8b5cf6;
+      --bg: #070b14;
+      --sidebar: #0d1322;
+      --card: #111827;
+      --card-elev: #151e30;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #8b5cf6;
     }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 28px; }
-    .wrap { max-width: 1180px; margin: 0 auto; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
-    h1 { margin: 0; font-size: 24px; }
-    h2 { margin: 0 0 8px 0; font-size: 18px; }
-    .sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
-    .btn { background: var(--accent); color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; cursor: pointer; text-decoration: none; font-weight: 600; font-size: 14px; }
+    * { box-sizing: border-box; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; }
+
+    /* SaaS Sidebar */
+    .sidebar {
+      width: 264px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 20px 14px;
+      position: fixed;
+      top: 0; bottom: 0; left: 0;
+      z-index: 40;
+      transition: transform 0.2s ease;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--purple));
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 16px; color: #fff;
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+
+    .nav-label {
+      font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted); padding: 10px 10px 6px;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; text-align: left;
+      background: transparent; color: var(--muted);
+      border: 1px solid transparent; border-radius: 10px;
+      padding: 10px 12px; margin-bottom: 4px;
+      font-size: 13.5px; font-weight: 600; cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.04); color: var(--text); }
+    .nav-item.active {
+      background: var(--accent-soft);
+      color: #fff;
+      border-color: rgba(59, 130, 246, 0.35);
+    }
+    .nav-badge {
+      margin-left: auto; font-size: 10px; padding: 2px 7px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.15); color: var(--green); font-weight: 700;
+    }
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+
+    /* Main Workspace */
+    .main {
+      margin-left: 264px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(7, 11, 20, 0.88);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .menu-btn {
+      display: none;
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; cursor: pointer; font-size: 16px;
+    }
+    .page-title { margin: 0; font-size: 19px; font-weight: 700; }
+    .page-sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .content { padding: 24px 28px 40px; max-width: 1280px; width: 100%; }
+    .page-view { display: none; animation: fadeIn 0.16s ease; }
+    .page-view.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Components */
+    .btn { background: var(--accent); color: #fff; border: 0; padding: 9px 15px; border-radius: 8px; cursor: pointer; text-decoration: none; font-weight: 600; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; }
     .btn-green { background: var(--green); }
     .btn-purple { background: var(--purple); }
     .btn-amber { background: var(--amber); color: #111; }
+    .btn-ghost { background: var(--card-elev); border: 1px solid var(--border); color: var(--text); }
     .btn-sm { padding: 6px 10px; font-size: 12px; }
-    .btn:hover { opacity: 0.9; }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 24px; }
-    .stat-label { color: var(--muted); font-size: 13px; }
-    .stat-val { font-size: 28px; font-weight: 700; margin-top: 6px; }
+    .btn:hover { opacity: 0.92; }
+
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 22px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 20px; }
+    .card h2 { margin: 0 0 6px 0; font-size: 17px; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .stat-label { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+    .stat-val { font-size: 26px; font-weight: 700; margin-top: 6px; }
+
     table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); font-size: 14px; }
-    th { color: var(--muted); font-weight: 600; }
-    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; display: inline-block; }
     .on { background: rgba(16,185,129,.15); color: var(--green); }
-    .off { background: rgba(139,155,180,.15); color: var(--muted); }
+    .off { background: rgba(148,163,184,.15); color: var(--muted); }
     .warn { background: rgba(245,158,11,.15); color: var(--amber); }
     .err { background: rgba(239,68,68,.15); color: var(--red); }
+
     .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
-    input, select { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 10px 12px; border-radius: 8px; font-size: 14px; }
-    input { flex: 1; min-width: 220px; }
-    pre { background: var(--bg); border: 1px solid var(--border); padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 13px; color: #a5f3fc; margin-top: 12px; max-height: 260px; }
+    input, select { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 9px 12px; border-radius: 8px; font-size: 13.5px; }
+    input { flex: 1; min-width: 200px; }
+    pre { background: var(--bg); border: 1px solid var(--border); padding: 14px; border-radius: 10px; overflow-x: auto; font-size: 12.5px; color: #a5f3fc; margin-top: 12px; max-height: 290px; line-height: 1.45; }
+
     .pill-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-    .pill { background: var(--bg); border: 1px solid var(--border); padding: 6px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+    .pill { background: var(--bg); border: 1px solid var(--border); padding: 6px 10px; border-radius: 8px; font-size: 12.5px; cursor: pointer; }
     .pill:hover { border-color: var(--accent); }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
     .niche-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; margin-top: 14px; }
     .niche-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
     .niche-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
-    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    @media (max-width: 768px) {
-      body { padding: 14px; }
-      h1 { font-size: 20px; }
-      .stats { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+
+    .quick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .quick-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+      cursor: pointer; transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .quick-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+
+    @media (max-width: 920px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); box-shadow: 0 20px 60px rgba(0,0,0,0.65); }
+      .main { margin-left: 0; }
+      .menu-btn { display: inline-flex; }
+      .content { padding: 16px; }
+      .topbar { padding: 12px 16px; }
       .form-row > * { width: 100%; }
+      .stats { grid-template-columns: repeat(2, 1fr); gap: 10px; }
       .niche-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-icon">BE</div>
       <div>
-        <h1>Smart Blogging &amp; Traffic Beast</h1>
-        <div class="sub">2026 Multi-Site GEO, Google Discover, Super Radar &amp; MCP Automation Platform</div>
+        <div class="brand-title">Beast Engine OS</div>
+        <div class="brand-sub">2026 Traffic &amp; Arbitrage SaaS</div>
       </div>
-      <div style="display:flex; gap:10px;">
-        <button class="btn btn-green" onclick="loadDashboard()">Refresh All</button>
-        <a class="btn" href="/docs" target="_blank">API Docs (Swagger)</a>
+    </div>
+
+    <div class="nav-label">Workspace</div>
+    <button class="nav-item active" data-page="overview" onclick="switchPage('overview')">
+      <span>📊</span><span>Overview &amp; Portfolio</span>
+    </button>
+    <button class="nav-item" data-page="radar-lab" onclick="switchPage('radar-lab')">
+      <span>🔥</span><span>Radars &amp; Discovery</span>
+      <span class="nav-badge">Live</span>
+    </button>
+    <button class="nav-item" data-page="seo-studio" onclick="switchPage('seo-studio')">
+      <span>✍️</span><span>Content &amp; SEO Engine</span>
+    </button>
+
+    <div class="nav-label">Monetization</div>
+    <button class="nav-item" data-page="growth-commerce" onclick="switchPage('growth-commerce')">
+      <span>📌</span><span>Growth &amp; Digital Products</span>
+    </button>
+    <button class="nav-item" data-page="arbitrage-pro" onclick="switchPage('arbitrage-pro')">
+      <span>⚡</span><span>Arbitrage &amp; Whale Radars</span>
+      <span class="nav-badge">2026</span>
+    </button>
+
+    <div class="sidebar-footer">
+      <div>Active Site Context:</div>
+      <select id="siteSelect" onchange="loadQueue()" style="width:100%;"></select>
+      <a class="btn btn-ghost btn-sm" href="/docs" target="_blank" style="justify-content:center;">API Docs (Swagger)</a>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+        <div>
+          <h1 class="page-title" id="topbarTitle">Overview &amp; Portfolio</h1>
+          <div class="page-sub" id="topbarSub">Multi-site engine health, active portfolio registry &amp; publishing ledger</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-green btn-sm" onclick="loadDashboard()">↻ Refresh Engine</button>
       </div>
     </header>
 
-    <div class="stats">
-      <div class="card" style="margin-bottom:0"><div class="stat-label">Engine Status</div><div class="stat-val" id="st-status">Loading...</div></div>
-      <div class="card" style="margin-bottom:0"><div class="stat-label">Configured Portfolio</div><div class="stat-val" id="st-total">- / 10</div></div>
-      <div class="card" style="margin-bottom:0"><div class="stat-label">Active Sites</div><div class="stat-val" id="st-enabled">-</div></div>
-      <div class="card" style="margin-bottom:0"><div class="stat-label">MCP Server</div><div class="stat-val" style="color:var(--green)">Ready</div></div>
-    </div>
-
-    <div class="card">
-      <h2>Command Console: Radar, Keyword Miner &amp; Pipeline</h2>
-      <div class="form-row">
-        <select id="siteSelect" onchange="loadQueue()"></select>
-        <input id="kwInput" type="text" placeholder="Keyword or seed (e.g. ai automation, Best AI Tools 2026)" />
-        <button class="btn" onclick="runGenerate()">Run Pipeline</button>
-        <button class="btn btn-purple" onclick="runSuperRadar()">Scan Super Radar</button>
-        <button class="btn btn-amber" onclick="runMineKeywords(false)">Mine Keywords</button>
-        <button class="btn btn-green" onclick="runMineKeywords(true)">Mine &amp; Enqueue</button>
-        <button class="btn btn-purple" onclick="runTopicCluster()">Build Topic Cluster (1+5)</button>
-      </div>
-      <div id="radarResults" style="margin-top:14px;"></div>
-      <div id="minerResults" class="pill-list"></div>
-      <pre id="outputBox">Ready. Click "Scan Super Radar" or "Mine Keywords" to test immediately (no LLM key needed for discovery).</pre>
-    </div>
-
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <div>
-          <h2>🔥 Daily Rising Micro-Niche Radar (8-Source Live)</h2>
-          <div class="sub" id="nicheRadarMeta">Auto-updates daily from Pinterest Ideas, Amazon, Google, YouTube, HN &amp; News.</div>
+    <main class="content">
+      <!-- PAGE 1: OVERVIEW & PORTFOLIO -->
+      <section class="page-view active" id="page-overview">
+        <div class="stats">
+          <div class="card" style="margin-bottom:0"><div class="stat-label">Engine Status</div><div class="stat-val" id="st-status">Loading...</div></div>
+          <div class="card" style="margin-bottom:0"><div class="stat-label">Configured Portfolio</div><div class="stat-val" id="st-total">- / 20</div></div>
+          <div class="card" style="margin-bottom:0"><div class="stat-label">Active Sites</div><div class="stat-val" id="st-enabled">-</div></div>
+          <div class="card" style="margin-bottom:0"><div class="stat-label">MCP Server</div><div class="stat-val" style="color:var(--green)">Ready</div></div>
         </div>
-        <button class="btn btn-purple" onclick="runDominanceScan()">Run Daily Dominance Scan</button>
-      </div>
-      <div class="form-row">
-        <select id="nicheCategorySelect">
-          <option value="home_organization">Smart Home Organization ($10-$22 RPM)</option>
-          <option value="tiny_offgrid_living">Tiny Homes &amp; Solar ($14-$28 RPM)</option>
-          <option value="solopreneur_ai_workflows">Solopreneur &amp; Notion AI ($18-$35+ RPM)</option>
-          <option value="longevity_meal_prep">Longevity &amp; Meal Prep ($8-$18 RPM)</option>
-          <option value="home_fitness_recovery">Home Fitness &amp; Recovery ($9-$19 RPM)</option>
-        </select>
-        <input id="nicheSeedInput" type="text" placeholder="Optional custom seed (e.g. indoor herb garden, rv solar) or leave empty" />
-        <button class="btn btn-green" onclick="runCustomNicheScan()">Scan Seed / Category</button>
-      </div>
-      <div id="dailyNicheGrid" class="niche-grid"></div>
-    </div>
 
-    <div class="card">
-      <h2>🚀 Google SEO &amp; PAA Lab (Featured Snippets &amp; Semantic Entities)</h2>
-      <div class="form-row">
-        <input id="seoKwInput" type="text" placeholder="Enter keyword (e.g. morning routine for better sleep)" />
-        <button class="btn btn-purple" onclick="runSeoPaaLab()">Mine Google PAA &amp; Entities</button>
-        <button class="btn btn-green" onclick="runEasyWinCheck()">🟢 Check Easy-Win Difficulty</button>
-        <button class="btn btn-amber" onclick="runCompetitorSpy()">🕵️ Spy on Top Competitors</button>
-      </div>
-      <pre id="seoLabBox">Enter a keyword above to extract live Google People Also Ask questions and NLP Semantic Entities.</pre>
-    </div>
-
-    <div class="card">
-      <h2>📌 Pinterest Trends &amp; Live Idea Explorer</h2>
-      <div class="form-row">
-        <select id="pinTrendCat">
-          <option value="home_decor">Home Decor &amp; Organization</option>
-          <option value="diy_and_crafts">DIY, Tiny Homes &amp; Crafts</option>
-          <option value="food_and_drink">Food, Meal Prep &amp; Recipes</option>
-          <option value="design">Design, Notion &amp; Templates</option>
-          <option value="beauty">Beauty &amp; Wellness</option>
-          <option value="travel">Travel &amp; Vanlife</option>
-          <option value="womens_fashion">Women's Fashion</option>
-        </select>
-        <button class="btn btn-purple" onclick="runPinterestLiveTrends()">📌 Fetch Live Pinterest Trends</button>
-        <button class="btn btn-green" onclick="runPinterestSiteAnalyzer()">🔥 Score Trends for Selected Site</button>
-      </div>
-      <div id="pinTrendsPills" class="pill-list"></div>
-      <pre id="pinTrendsBox">Click "Fetch Live Pinterest Trends" to pull real-time trending topics from Pinterest.</pre>
-    </div>
-
-    <div class="card">
-      <h2>Growth &amp; Traffic Studio — Section 1: Blogging (Promo Pack, Pinterest Pin &amp; GSC)</h2>
-      <div class="form-row">
-        <button class="btn btn-purple" onclick="runPromoPack()">Generate Promo Pack</button>
-        <button class="btn btn-amber" onclick="runPinterestPin()">Preview Pinterest Pin (1000x1500)</button>
-        <button class="btn btn-green" onclick="runGscTest()">Run GSC Analyzer (Demo)</button>
-        <button class="btn" onclick="loadStrikingCandidates()">⚡ Striking Distance Refresh List</button>
-      </div>
-      <div class="grid-2" style="margin-top:14px;">
-        <pre id="studioBox" style="margin-top:0;">Enter a keyword above and click any Growth Studio button.</pre>
-        <div id="pinPreview" style="display:flex; align-items:center; justify-content:center; background:var(--bg); border:1px solid var(--border); border-radius:8px; min-height:200px; padding:12px;">
-          <span style="color:var(--muted); font-size:13px;">Pinterest 1000x1500 Pin preview will appear here.</span>
+        <div class="quick-grid">
+          <div class="quick-card" onclick="switchPage('radar-lab')">
+            <strong>🔥 Radars &amp; Discovery</strong>
+            <div class="sub">8-Source Micro-Niche Radar, Super Trends &amp; Pinterest Live Trends.</div>
+          </div>
+          <div class="quick-card" onclick="switchPage('seo-studio')">
+            <strong>✍️ Content &amp; SEO Engine</strong>
+            <div class="sub">AI Article Pipeline, Topic Clusters, Google PAA &amp; Competitor Spy.</div>
+          </div>
+          <div class="quick-card" onclick="switchPage('growth-commerce')">
+            <strong>📌 Growth &amp; Digital Products</strong>
+            <div class="sub">1000x1500 Pinterest Pins, Promo Packs, GSC &amp; Product RSS/CSV.</div>
+          </div>
+          <div class="quick-card" onclick="switchPage('arbitrage-pro')">
+            <strong>⚡ Arbitrage &amp; Whale Radars</strong>
+            <div class="sub">ROAS/Break-Even, 2026 MFA/IVT Audit, Whale Spy &amp; Kill-Switch.</div>
+          </div>
         </div>
-      </div>
-    </div>
 
-    <div class="card">
-      <h2>Section 2: Digital Products &amp; Pinterest Commerce (Gumroad / Etsy / Payhip / Store)</h2>
-      <div class="form-row">
-        <input id="dpTitle" type="text" placeholder="Product Title (e.g. Notion Content Planner 2026)" />
-        <input id="dpUrl" type="text" placeholder="Product URL (https://store.example.com/planner)" />
-        <input id="dpPrice" type="text" placeholder="Price ($19)" style="max-width:110px;" />
-        <input id="dpBenefits" type="text" placeholder="Benefits separated by | (e.g. 12 Templates|Instant PDF|Lifetime Updates)" />
-      </div>
-      <div class="form-row" style="margin-top:10px;">
-        <button class="btn btn-green" onclick="addDigitalProduct()">Add Digital Product</button>
-        <button class="btn btn-purple" onclick="publishDigitalProductPin()">Generate &amp; Queue Product Pin</button>
-        <button class="btn btn-amber" onclick="openPinterestRss()">Open Pinterest RSS Feed</button>
-        <button class="btn" onclick="downloadPinterestCsv()">Download Bulk CSV</button>
-      </div>
-      <pre id="dpBox">Add a digital product above or click "Generate & Queue Product Pin" for the selected account.</pre>
-    </div>
-
-    <div class="card">
-      <h2>Section 3: 2026 AdSense &amp; RSOC Arbitrage Command Center</h2>
-      <div class="form-row">
-        <select id="arbVerticalSelect" style="max-width:240px;">
-          <option value="home_solar_improvement">Home Solar &amp; Energy Savings</option>
-          <option value="auto_ev_insurance">Auto &amp; EV Insurance Comparison</option>
-          <option value="saas_b2b_productivity">B2B SaaS &amp; AI Productivity</option>
-          <option value="health_longevity_wellness">Health &amp; Ergonomic Wellness</option>
-        </select>
-        <select id="arbModeSelect" style="max-width:170px;">
-          <option value="display">Display AdSense</option>
-          <option value="rsoc">RSOC Search Intent</option>
-        </select>
-        <select id="arbSourceSelect" style="max-width:150px;">
-          <option value="facebook">Facebook Ads</option>
-          <option value="tiktok">TikTok Ads</option>
-          <option value="taboola">Taboola / Native</option>
-          <option value="outbrain">Outbrain</option>
-        </select>
-        <input id="arbSpend" type="number" step="10" value="100" placeholder="Spend ($)" style="max-width:110px;" title="Ad Spend ($)" />
-        <input id="arbCpc" type="number" step="0.01" value="0.08" placeholder="CPC ($)" style="max-width:100px;" title="Paid CPC ($)" />
-        <input id="arbRpm" type="number" step="1" value="22" placeholder="RPM ($)" style="max-width:100px;" title="Estimated Display RPM ($)" />
-        <input id="arbPages" type="number" step="0.1" value="1.6" placeholder="Pages/Sess" style="max-width:105px;" title="Pages per Session (<= 2.5 safe)" />
-        <input id="arbRsocCtr" type="number" step="0.5" value="12" placeholder="RSOC CTR%" style="max-width:105px;" title="RSOC CTR (%)" />
-        <input id="arbRsocRpc" type="number" step="0.05" value="0.45" placeholder="RSOC RPC$" style="max-width:105px;" title="RSOC RPC ($)" />
-      </div>
-      <div class="form-row" style="margin-top:10px;">
-        <input id="arbTopic" type="text" placeholder="Topic (e.g. Battery-Free Solar Kit Cost Breakdown 2026)" />
-        <input id="arbUrl" type="text" placeholder="Landing URL (https://...)" />
-        <input id="arbHeadline" type="text" placeholder="Ad Headline to audit (for 2026 MFA/IVT check)" />
-      </div>
-      <div class="form-row" style="margin-top:10px;">
-        <button class="btn btn-green" onclick="runArbCalculate()">Calculate ROAS &amp; Break-Even</button>
-        <button class="btn btn-amber" onclick="runArbCompliance()">Run 2026 MFA/IVT Audit</button>
-        <button class="btn btn-purple" onclick="runArbCampaignPack()">Generate &amp; Save Campaign Pack</button>
-        <button class="btn" onclick="loadArbCampaigns()">Load Saved Campaigns</button>
-      </div>
-      <div class="form-row" style="margin-top:8px;">
-        <button class="btn btn-purple" onclick="runWhaleSpyRadar()">Whale Ad Spy Radar (Meta/Google/TikTok)</button>
-        <button class="btn btn-green" onclick="runSpreadRadar()">CPC-vs-RPM Spread &amp; RSOC Radar</button>
-        <button class="btn btn-amber" onclick="runKillSwitchGuard()">IVT &amp; ROAS Kill-Switch Guard (Demo)</button>
-      </div>
-      <div id="whaleSpyLinks" style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;"></div>
-      <pre id="arbBox">Configure spend/CPC/RPM or enter a topic &amp; landing URL above to run 2026 arbitrage math, compliance audit, or UTM-isolated campaign generation.</pre>
-    </div>
-
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <h2 style="margin:0;">Evergreen Keyword Queue (SQLite)</h2>
-        <div style="display:flex; gap:8px;">
-          <button class="btn btn-sm btn-green" onclick="processNextQueue()">Process Next for Selected Site</button>
-          <button class="btn btn-sm" onclick="loadQueue()">Reload Queue</button>
+        <div class="card">
+          <h2>Portfolio Registry (sites.json)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>ID</th><th>Domain</th><th>Niche</th><th>Vector Collection</th><th>Today / Limit</th><th>Status</th></tr>
+              </thead>
+              <tbody id="sitesBody"></tbody>
+            </table>
+          </div>
         </div>
-      </div>
-      <table>
-        <thead>
-          <tr><th>Site</th><th>Keyword</th><th>Category</th><th>Type</th><th>Status</th></tr>
-        </thead>
-        <tbody id="queueBody"></tbody>
-      </table>
-    </div>
 
-    <div class="card">
-      <h2>10-Site Portfolio Registry (sites.json)</h2>
-      <table>
-        <thead>
-          <tr><th>ID</th><th>Domain</th><th>Niche</th><th>Vector Collection</th><th>Today / Limit</th><th>Status</th></tr>
-        </thead>
-        <tbody id="sitesBody"></tbody>
-      </table>
-    </div>
+        <div class="card">
+          <h2>Recent Published Ledger (SQLite)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Site</th><th>Title / Keyword</th><th>Words</th><th>Score</th><th>Status</th></tr>
+              </thead>
+              <tbody id="ledgerBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
 
-    <div class="card">
-      <h2>Recent Published Ledger (SQLite)</h2>
-      <table>
-        <thead>
-          <tr><th>Site</th><th>Title / Keyword</th><th>Words</th><th>Score</th><th>Status</th></tr>
-        </thead>
-        <tbody id="ledgerBody"></tbody>
-      </table>
-    </div>
+      <!-- PAGE 2: RADARS & DISCOVERY -->
+      <section class="page-view" id="page-radar-lab">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h2>🔥 Daily Rising Micro-Niche Radar (8-Source Live)</h2>
+              <div class="sub" id="nicheRadarMeta">Auto-updates daily from Pinterest Ideas, Amazon, Google, YouTube, HN &amp; News.</div>
+            </div>
+            <button class="btn btn-purple" onclick="runDominanceScan()">Run Daily Dominance Scan</button>
+          </div>
+          <div class="form-row">
+            <select id="nicheCategorySelect">
+              <option value="home_organization">Smart Home Organization ($10-$22 RPM)</option>
+              <option value="tiny_offgrid_living">Tiny Homes &amp; Solar ($14-$28 RPM)</option>
+              <option value="solopreneur_ai_workflows">Solopreneur &amp; Notion AI ($18-$35+ RPM)</option>
+              <option value="longevity_meal_prep">Longevity &amp; Meal Prep ($8-$18 RPM)</option>
+              <option value="home_fitness_recovery">Home Fitness &amp; Recovery ($9-$19 RPM)</option>
+            </select>
+            <input id="nicheSeedInput" type="text" placeholder="Optional custom seed (e.g. indoor herb garden, rv solar) or leave empty" />
+            <button class="btn btn-green" onclick="runCustomNicheScan()">Scan Seed / Category</button>
+          </div>
+          <div id="dailyNicheGrid" class="niche-grid"></div>
+        </div>
+
+        <div class="card">
+          <h2>📌 Pinterest Trends &amp; Live Idea Explorer</h2>
+          <div class="form-row">
+            <select id="pinTrendCat">
+              <option value="home_decor">Home Decor &amp; Organization</option>
+              <option value="diy_and_crafts">DIY, Tiny Homes &amp; Crafts</option>
+              <option value="food_and_drink">Food, Meal Prep &amp; Recipes</option>
+              <option value="design">Design, Notion &amp; Templates</option>
+              <option value="beauty">Beauty &amp; Wellness</option>
+              <option value="travel">Travel &amp; Vanlife</option>
+              <option value="womens_fashion">Women's Fashion</option>
+            </select>
+            <button class="btn btn-purple" onclick="runPinterestLiveTrends()">📌 Fetch Live Pinterest Trends</button>
+            <button class="btn btn-green" onclick="runPinterestSiteAnalyzer()">🔥 Score Trends for Selected Site</button>
+          </div>
+          <div id="pinTrendsPills" class="pill-list"></div>
+          <pre id="pinTrendsBox">Click "Fetch Live Pinterest Trends" to pull real-time trending topics from Pinterest.</pre>
+        </div>
+      </section>
+
+      <!-- PAGE 3: CONTENT & SEO ENGINE -->
+      <section class="page-view" id="page-seo-studio">
+        <div class="card">
+          <h2>Command Console: Super Radar, Keyword Miner &amp; Pipeline</h2>
+          <div class="sub">Uses the active site selected in the left sidebar.</div>
+          <div class="form-row">
+            <input id="kwInput" type="text" placeholder="Keyword or seed (e.g. ai automation, Best AI Tools 2026)" />
+            <button class="btn" onclick="runGenerate()">Run Pipeline</button>
+            <button class="btn btn-purple" onclick="runSuperRadar()">Scan Super Radar</button>
+            <button class="btn btn-amber" onclick="runMineKeywords(false)">Mine Keywords</button>
+            <button class="btn btn-green" onclick="runMineKeywords(true)">Mine &amp; Enqueue</button>
+            <button class="btn btn-purple" onclick="runTopicCluster()">Build Topic Cluster (1+5)</button>
+          </div>
+          <div id="radarResults" style="margin-top:14px;"></div>
+          <div id="minerResults" class="pill-list"></div>
+          <pre id="outputBox">Ready. Click "Scan Super Radar" or "Mine Keywords" to test immediately (no LLM key needed for discovery).</pre>
+        </div>
+
+        <div class="card">
+          <h2>🚀 Google SEO &amp; PAA Lab (Featured Snippets, Easy-Win &amp; Competitor Spy)</h2>
+          <div class="form-row">
+            <input id="seoKwInput" type="text" placeholder="Enter keyword (e.g. morning routine for better sleep)" />
+            <button class="btn btn-purple" onclick="runSeoPaaLab()">Mine Google PAA &amp; Entities</button>
+            <button class="btn btn-green" onclick="runEasyWinCheck()">🟢 Check Easy-Win Difficulty</button>
+            <button class="btn btn-amber" onclick="runCompetitorSpy()">🕵️ Spy on Top Competitors</button>
+          </div>
+          <pre id="seoLabBox">Enter a keyword above to extract live Google People Also Ask questions and NLP Semantic Entities.</pre>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <h2 style="margin:0;">Evergreen Keyword Queue (SQLite)</h2>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-sm btn-green" onclick="processNextQueue()">Process Next for Selected Site</button>
+              <button class="btn btn-sm btn-ghost" onclick="loadQueue()">Reload Queue</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Site</th><th>Keyword</th><th>Category</th><th>Type</th><th>Status</th></tr>
+              </thead>
+              <tbody id="queueBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 4: GROWTH & DIGITAL PRODUCTS -->
+      <section class="page-view" id="page-growth-commerce">
+        <div class="card">
+          <h2>Section 1: Blogging Growth Studio (Promo Pack, Pinterest Pin &amp; GSC)</h2>
+          <div class="form-row">
+            <button class="btn btn-purple" onclick="runPromoPack()">Generate Promo Pack</button>
+            <button class="btn btn-amber" onclick="runPinterestPin()">Preview Pinterest Pin (1000x1500)</button>
+            <button class="btn btn-green" onclick="runGscTest()">Run GSC Analyzer (Demo)</button>
+            <button class="btn" onclick="loadStrikingCandidates()">⚡ Striking Distance Refresh List</button>
+          </div>
+          <div class="grid-2" style="margin-top:14px;">
+            <pre id="studioBox" style="margin-top:0;">Enter a keyword in Content &amp; SEO Engine and click any Growth Studio button.</pre>
+            <div id="pinPreview" style="display:flex; align-items:center; justify-content:center; background:var(--bg); border:1px solid var(--border); border-radius:10px; min-height:200px; padding:12px;">
+              <span style="color:var(--muted); font-size:13px;">Pinterest 1000x1500 Pin preview will appear here.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Section 2: Digital Products &amp; Pinterest Commerce (Gumroad / Etsy / Payhip)</h2>
+          <div class="form-row">
+            <input id="dpTitle" type="text" placeholder="Product Title (e.g. Notion Content Planner 2026)" />
+            <input id="dpUrl" type="text" placeholder="Product URL (https://store.example.com/planner)" />
+            <input id="dpPrice" type="text" placeholder="Price ($19)" style="max-width:110px;" />
+            <input id="dpBenefits" type="text" placeholder="Benefits separated by | (e.g. 12 Templates|Instant PDF|Lifetime Updates)" />
+          </div>
+          <div class="form-row" style="margin-top:10px;">
+            <button class="btn btn-green" onclick="addDigitalProduct()">Add Digital Product</button>
+            <button class="btn btn-purple" onclick="publishDigitalProductPin()">Generate &amp; Queue Product Pin</button>
+            <button class="btn btn-amber" onclick="openPinterestRss()">Open Pinterest RSS Feed</button>
+            <button class="btn btn-ghost" onclick="downloadPinterestCsv()">Download Bulk CSV</button>
+          </div>
+          <pre id="dpBox">Add a digital product above or click "Generate &amp; Queue Product Pin" for the selected account.</pre>
+        </div>
+      </section>
+
+      <!-- PAGE 5: ARBITRAGE & WHALE RADARS -->
+      <section class="page-view" id="page-arbitrage-pro">
+        <div class="card">
+          <h2>Section 3: 2026 AdSense &amp; RSOC Arbitrage Command Center</h2>
+          <div class="sub">Calculate ROAS &amp; break-even CPC, audit 2026 MFA/IVT compliance, generate UTM packs, and run Whale Radars.</div>
+          <div class="form-row">
+            <select id="arbVerticalSelect" style="max-width:240px;">
+              <option value="home_solar_improvement">Home Solar &amp; Energy Savings</option>
+              <option value="auto_ev_insurance">Auto &amp; EV Insurance Comparison</option>
+              <option value="saas_b2b_productivity">B2B SaaS &amp; AI Productivity</option>
+              <option value="health_longevity_wellness">Health &amp; Ergonomic Wellness</option>
+            </select>
+            <select id="arbModeSelect" style="max-width:170px;">
+              <option value="display">Display AdSense</option>
+              <option value="rsoc">RSOC Search Intent</option>
+            </select>
+            <select id="arbSourceSelect" style="max-width:150px;">
+              <option value="facebook">Facebook Ads</option>
+              <option value="tiktok">TikTok Ads</option>
+              <option value="taboola">Taboola / Native</option>
+              <option value="outbrain">Outbrain</option>
+            </select>
+            <input id="arbSpend" type="number" step="10" value="100" placeholder="Spend ($)" style="max-width:110px;" title="Ad Spend ($)" />
+            <input id="arbCpc" type="number" step="0.01" value="0.08" placeholder="CPC ($)" style="max-width:100px;" title="Paid CPC ($)" />
+            <input id="arbRpm" type="number" step="1" value="22" placeholder="RPM ($)" style="max-width:100px;" title="Estimated Display RPM ($)" />
+            <input id="arbPages" type="number" step="0.1" value="1.6" placeholder="Pages/Sess" style="max-width:105px;" title="Pages per Session (<= 2.5 safe)" />
+            <input id="arbRsocCtr" type="number" step="0.5" value="12" placeholder="RSOC CTR%" style="max-width:105px;" title="RSOC CTR (%)" />
+            <input id="arbRsocRpc" type="number" step="0.05" value="0.45" placeholder="RSOC RPC$" style="max-width:105px;" title="RSOC RPC ($)" />
+          </div>
+          <div class="form-row" style="margin-top:10px;">
+            <input id="arbTopic" type="text" placeholder="Topic (e.g. Battery-Free Solar Kit Cost Breakdown 2026)" />
+            <input id="arbUrl" type="text" placeholder="Landing URL (https://...)" />
+            <input id="arbHeadline" type="text" placeholder="Ad Headline to audit (for 2026 MFA/IVT check)" />
+          </div>
+          <div class="form-row" style="margin-top:10px;">
+            <button class="btn btn-green" onclick="runArbCalculate()">Calculate ROAS &amp; Break-Even</button>
+            <button class="btn btn-amber" onclick="runArbCompliance()">Run 2026 MFA/IVT Audit</button>
+            <button class="btn btn-purple" onclick="runArbCampaignPack()">Generate &amp; Save Campaign Pack</button>
+            <button class="btn btn-ghost" onclick="loadArbCampaigns()">Load Saved Campaigns</button>
+          </div>
+          <div class="form-row" style="margin-top:8px;">
+            <button class="btn btn-purple" onclick="runWhaleSpyRadar()">Whale Ad Spy Radar (Meta/Google/TikTok)</button>
+            <button class="btn btn-green" onclick="runSpreadRadar()">CPC-vs-RPM Spread &amp; RSOC Radar</button>
+            <button class="btn btn-amber" onclick="runKillSwitchGuard()">IVT &amp; ROAS Kill-Switch Guard (Demo)</button>
+          </div>
+          <div id="whaleSpyLinks" style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;"></div>
+          <pre id="arbBox">Configure spend/CPC/RPM or enter a topic &amp; landing URL above to run 2026 arbitrage math, compliance audit, or Whale Radars.</pre>
+        </div>
+      </section>
+    </main>
   </div>
 
   <script>
+    const PAGE_META = {
+      'overview': {
+        title: 'Overview & Portfolio',
+        sub: 'Multi-site engine health, active portfolio registry & publishing ledger'
+      },
+      'radar-lab': {
+        title: 'Radars & Discovery',
+        sub: '8-Source Micro-Niche Dominance Radar & Live Pinterest Trends'
+      },
+      'seo-studio': {
+        title: 'Content & SEO Engine',
+        sub: 'AI Article Pipeline, Topic Clusters, Google PAA, Easy-Win & Competitor Spy'
+      },
+      'growth-commerce': {
+        title: 'Growth & Digital Products',
+        sub: '1000x1500 Pinterest Pin Studio, Promo Packs, GSC & Digital Product Commerce'
+      },
+      'arbitrage-pro': {
+        title: 'Arbitrage & Whale Radars',
+        sub: '2026 AdSense & RSOC Economics, MFA/IVT Audit, Whale Spy & Kill-Switch'
+      }
+    };
+
+    function switchPage(pageId) {
+      if (!PAGE_META[pageId]) pageId = 'overview';
+      document.querySelectorAll('.page-view').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+      const target = document.getElementById('page-' + pageId);
+      if (target) target.classList.add('active');
+      const nav = document.querySelector(`.nav-item[data-page="${pageId}"]`);
+      if (nav) nav.classList.add('active');
+      document.getElementById('topbarTitle').textContent = PAGE_META[pageId].title;
+      document.getElementById('topbarSub').textContent = PAGE_META[pageId].sub;
+      window.location.hash = pageId;
+      document.getElementById('sidebar').classList.remove('open');
+    }
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('open');
+    }
+
     function setKeyword(kw) {
       document.getElementById('kwInput').value = kw;
     }
@@ -354,7 +598,7 @@
         const topics = data.fresh_topics || [];
         out.textContent = `Super Radar found ${topics.length} fresh topics for ${site_id}.`;
         if (topics.length) {
-          let html = '<table><thead><tr><th>Heat</th><th>Trending Topic</th><th>Actions</th></tr></thead><tbody>';
+          let html = '<div class="table-wrap"><table><thead><tr><th>Heat</th><th>Trending Topic</th><th>Actions</th></tr></thead><tbody>';
           for (const t of topics.slice(0, 8)) {
             const safeKw = t.keyword.replace(/'/g, "\\'").replace(/"/g, '&quot;');
             html += `<tr>
@@ -366,7 +610,7 @@
               </td>
             </tr>`;
           }
-          html += '</tbody></table>';
+          html += '</tbody></table></div>';
           box.innerHTML = html;
         }
       } catch (err) {
@@ -536,7 +780,7 @@
 
     async function runTopicCluster() {
       const site_id = document.getElementById('siteSelect').value;
-      const seed = document.getElementById('keywordInput').value.trim() || 'ai workflow automation';
+      const seed = document.getElementById('kwInput').value.trim() || 'ai workflow automation';
       const out = document.getElementById('outputBox');
       out.textContent = `Building 1 Pillar + 5 Spokes Topic Cluster for "${seed}"...`;
       const res = await fetch('/mine/cluster', {
@@ -546,6 +790,7 @@
       out.textContent = JSON.stringify(await res.json(), null, 2);
       loadQueue();
     }
+
     async function loadDailyNiches() {
       const grid = document.getElementById('dailyNicheGrid');
       const meta = document.getElementById('nicheRadarMeta');
@@ -628,6 +873,7 @@
     }
 
     function spyFromCard(nicheName) {
+      switchPage('seo-studio');
       document.getElementById('seoKwInput').value = nicheName;
       runCompetitorSpy();
       document.getElementById('seoLabBox').scrollIntoView({ behavior: 'smooth' });
@@ -684,9 +930,9 @@
       box.textContent = `Fetching live Pinterest Trends for ${cat}...`;
       pills.innerHTML = '';
       try {
-        const res = await fetch(`/pinterest/live-ideas?category=${encodeURIComponent(cat)}&limit=24`);
+        const res = await fetch(`/pinterest/live-ideas?category=${encodeURIComponent(cat)}&limit=12`);
         const data = await res.json();
-        box.textContent = `Found ${data.count} live Pinterest trending topics in "${cat}". Click any pill to use it!`;
+        box.textContent = JSON.stringify(data, null, 2);
         for (const t of (data.trends || [])) {
           const span = document.createElement('span');
           span.className = 'pill';
@@ -851,7 +1097,7 @@
           a.href = url;
           a.target = '_blank';
           a.rel = 'noopener noreferrer';
-          a.className = 'btn btn-sm';
+          a.className = 'btn btn-sm btn-ghost';
           a.textContent = labels[k] || k;
           linksDiv.appendChild(a);
         }
@@ -895,6 +1141,10 @@
       }
     }
 
+    const initialHash = window.location.hash.replace('#', '');
+    if (initialHash && PAGE_META[initialHash]) {
+      switchPage(initialHash);
+    }
     loadDashboard();
     loadDailyNiches();
   </script>
