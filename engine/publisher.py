@@ -381,11 +381,17 @@ def publish_to_static_site(
         f'    <a class="card" href="{escape(p.name)}"><strong>{escape(p.stem.replace("-", " ").title())}</strong><span>Read full guide →</span></a>'
         for p in article_files
     )
+    verify_meta = (
+        '<meta name="p:domain_verify" content="8582136f16a76f5e73573d6889490aeb"/>'
+        if site.site_id == "site-02"
+        else ""
+    )
     index_html = "\n".join(
         [
             "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8' />",
             f"<title>{escape(site.niche_name)}</title>",
             "<meta name='viewport' content='width=device-width, initial-scale=1.0' />",
+            verify_meta,
             "<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:920px;margin:0 auto;padding:28px 18px;background:#f8fafc;color:#0f172a;}h1{margin-bottom:6px;}.sub{color:#475569;margin-bottom:24px;}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;}.card{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;text-decoration:none;color:#0f172a;}.card:hover{border-color:#2563eb;}.card span{color:#2563eb;font-size:14px;font-weight:600;}</style>",
             "</head><body>",
             f"<h1>{escape(site.niche_name)}</h1>",
