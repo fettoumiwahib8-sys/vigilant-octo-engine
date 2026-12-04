@@ -719,6 +719,40 @@ class BeastPlatformTests(unittest.TestCase):
         self.assertIn("min-height: 100px", html)
         self.assertIn("ca-pub-1234567890", html)
 
+    def test_funnel_and_hook_dissector(self) -> None:
+        import asyncio
+        from unittest.mock import AsyncMock, patch
+        from arbitrage_radars import dissect_competitor_funnel
+
+        fake_html = """
+        <html><head><title>2026 Solar Rebate Guide</title></head>
+        <body>
+          <h1>2026 Solar Panel Costs Explained</h1>
+          <h2>Average System Cost</h2><h2>Tax Credit Rules</h2>
+          <div class="adsbygoogle"></div><div class="adsbygoogle"></div>
+          <div class="adsbygoogle"></div><div class="taboola"></div>
+          <div class="outbrain"></div><div class="ad-slot"></div>
+          <a href="?page=2">Next Page</a>
+        </body></html>
+        """
+        with patch("arbitrage_radars._fetch_competitor_html", new=AsyncMock(return_value=fake_html)), patch(
+            "arbitrage_radars.settings.llm_api_key", ""
+        ):
+            res = asyncio.run(
+                dissect_competitor_funnel(
+                    competitor_url="https://competitor.example.com/solar",
+                    competitor_ad_text="Guaranteed Instant Solar Savings Secret Trick",
+                    vertical_key="home_solar_improvement",
+                )
+            )
+
+        self.assertTrue(res["page_structure"]["fetched"])
+        self.assertTrue(res["page_structure"]["pagination_trap_detected"])
+        self.assertIn("Heavy / MFA Risk", res["page_structure"]["estimated_ad_density"])
+        self.assertIn("guaranteed", res["mfa_policy_risks"])
+        self.assertIn("instant", res["mfa_policy_risks"])
+        self.assertEqual(len(res["superior_2026_angles"]), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

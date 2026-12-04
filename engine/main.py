@@ -15,6 +15,7 @@ from arbitrage import (
 )
 from arbitrage_radars import (
     build_whale_spy_urls,
+    dissect_competitor_funnel,
     evaluate_subsource_kill_switch,
     scan_arbitrage_spread_radar,
 )
@@ -1028,3 +1029,21 @@ def api_arbitrage_bridge_preview(site_id: str, slug: str) -> HTMLResponse:
     if not bridge_path.exists():
         raise HTTPException(status_code=404, detail="Bridge page not found. Generate it first.")
     return HTMLResponse(bridge_path.read_text(encoding="utf-8"))
+
+
+class FunnelDissectorRequest(BaseModel):
+    competitor_url: str = ""
+    competitor_ad_text: str = ""
+    vertical_key: str = "home_solar_improvement"
+
+
+@app.post("/arbitrage/radars/funnel-dissector")
+async def api_funnel_dissector(req: FunnelDissectorRequest) -> dict:
+    """Dissect a competitor landing page + ad copy and generate 3 superior 2026-compliant angles."""
+    if not req.competitor_url.strip() and not req.competitor_ad_text.strip():
+        raise HTTPException(status_code=400, detail="Provide competitor_url or competitor_ad_text.")
+    return await dissect_competitor_funnel(
+        competitor_url=req.competitor_url,
+        competitor_ad_text=req.competitor_ad_text,
+        vertical_key=req.vertical_key,
+    )

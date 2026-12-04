@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import Any
 from urllib.parse import quote_plus
+from bs4 import BeautifulSoup
 import httpx
+
+from agents import _chat_completion_json
+from config import settings
 
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
@@ -235,4 +240,174 @@ def evaluate_subsource_kill_switch(
         "total_checked": len(evaluated),
         "summary": counts,
         "decisions": evaluated,
+    }
+
+
+RISKY_HOOK_PHRASES = (
+    "guaranteed",
+    "instant",
+    "miracle",
+    "100% free",
+    "secret trick",
+    "nobody tells you",
+    "get approved",
+    "earn $",
+)
+
+
+async def _fetch_competitor_html(url: str) -> str:
+    """Fetch live competitor landing page HTML."""
+    if not url or not url.startswith(("http://", "https://")):
+        return ""
+    try:
+        async with httpx.AsyncClient(
+            timeout=12.0, follow_redirects=True, headers={"User-Agent": USER_AGENT}
+        ) as client:
+            resp = await client.get(url)
+            if resp.status_code == 200 and "text/html" in resp.headers.get("content-type", ""):
+                return resp.text
+    except Exception:
+        pass
+    return ""
+
+
+def _classify_hook_and_risks(text: str) -> tuple[str, list[str]]:
+    low = text.lower()
+    if any(w in low for w in ("cost", "price", "overpaying", "save", "$", "fee")):
+        hook_type = "Cost / Hidden-Fee Shock"
+    elif any(w in low for w in ("before", "deadline", "expires", "last chance", "2026")):
+        hook_type = "Urgency / Timely Policy Hook"
+    elif any(w in low for w in ("secret", "trick", "nobody", "shocking")):
+        hook_type = "Curiosity / Clickbait Hook (High MFA Risk)"
+    else:
+        hook_type = "Comparison / Informational Hook"
+
+    risks = [p for p in RISKY_HOOK_PHRASES if p in low]
+    return hook_type, risks
+
+
+async def dissect_competitor_funnel(
+    competitor_url: str = "",
+    competitor_ad_text: str = "",
+    vertical_key: str = "home_solar_improvement",
+) -> dict[str, Any]:
+    """Dissect a competitor landing page + ad copy, detect MFA/ad-density risks, and rewrite 3 superior 2026 angles."""
+    html = await _fetch_competitor_html(competitor_url.strip()) if competitor_url.strip() else ""
+
+    page_structure: dict[str, Any] = {
+        "fetched": bool(html),
+        "url": competitor_url.strip(),
+        "title": "",
+        "h1": "",
+        "h2_headings": [],
+        "word_count": 0,
+        "table_count": 0,
+        "ad_signals_count": 0,
+        "pagination_trap_detected": False,
+        "estimated_ad_density": "Not Scanned",
+    }
+
+    if html:
+        low_html = html.lower()
+        ad_signals = (
+            low_html.count("adsbygoogle")
+            + low_html.count("googlesyndication")
+            + low_html.count("taboola")
+            + low_html.count("outbrain")
+            + low_html.count("mgid")
+            + low_html.count("ad-slot")
+        )
+        pagination_trap = any(
+            marker in low_html for marker in ("?page=2", "next page", "page 1 of", "slideshow")
+        )
+
+        soup = BeautifulSoup(html, "html.parser")
+        for tag in soup(["script", "style", "noscript"]):
+            tag.decompose()
+
+        title = soup.title.get_text(" ", strip=True) if soup.title else ""
+        h1_tag = soup.find("h1")
+        h1 = h1_tag.get_text(" ", strip=True) if h1_tag else ""
+        h2s = [h.get_text(" ", strip=True) for h in soup.find_all("h2")[:8] if h.get_text(strip=True)]
+        words = len(re.findall(r"\w+", soup.get_text(" ", strip=True)))
+        tables = len(soup.find_all("table"))
+
+        if ad_signals >= 6 or pagination_trap or words < 450:
+            density = "🔴 Heavy / MFA Risk"
+        elif ad_signals >= 3:
+            density = "🟡 Balanced Monetization"
+        else:
+            density = "🟢 Clean / Low Ad Density"
+
+        page_structure.update(
+            {
+                "title": title,
+                "h1": h1,
+                "h2_headings": h2s,
+                "word_count": words,
+                "table_count": tables,
+                "ad_signals_count": ad_signals,
+                "pagination_trap_detected": pagination_trap,
+                "estimated_ad_density": density,
+            }
+        )
+
+    combined_copy = " ".join(
+        x for x in [competitor_ad_text.strip(), page_structure["h1"], page_structure["title"]] if x
+    )
+    hook_type, mfa_risks = _classify_hook_and_risks(combined_copy or vertical_key.replace("_", " "))
+
+    topic_seed = (
+        page_structure["h1"]
+        or page_structure["title"]
+        or competitor_ad_text.strip()[:70]
+        or vertical_key.replace("_", " ").title()
+    )
+    clean_topic = re.sub(r"[^a-zA-Z0-9\s\-&]", "", topic_seed).strip()[:60] or "2026 Consumer Guide"
+
+    rewritten_angles = [
+        {
+            "angle": "Transparent Cost & Specs Breakdown",
+            "headline": f"2026 {clean_topic}: Real Cost Ranges & Key Specs",
+            "why_it_beats_competitor": "Replaces vague hype with concrete 2026 pricing & zero-clickbait E-E-A-T framing.",
+        },
+        {
+            "angle": "Mistake-Prevention & Trade-Offs",
+            "headline": f"Before Choosing {clean_topic}, Compare These 3 Trade-Offs",
+            "why_it_beats_competitor": "Triggers high dwell time and comparison intent without triggering MFA/misrepresentation flags.",
+        },
+        {
+            "angle": "Actionable 2026 Checklist",
+            "headline": f"How {clean_topic} Works in 2026 (Step-by-Step Checklist)",
+            "why_it_beats_competitor": "Ideal for single-page Zero-CLS RSOC bridge layouts with 1 clean Related Search block.",
+        },
+    ]
+    used_llm = False
+
+    if settings.llm_api_key.strip():
+        try:
+            prompt = (
+                "You are an elite 2026 Google AdSense & RSOC Arbitrage strategist. "
+                f"Competitor ad copy: {competitor_ad_text!r}\n"
+                f"Competitor page H1/Title: {page_structure['h1'] or page_structure['title']!r}\n"
+                f"Detected hook: {hook_type}. MFA risks: {mfa_risks}.\n"
+                "Rewrite 3 superior, 2026-compliant English ad angles (no guaranteed/instant/miracle claims) "
+                "as JSON: {\"angles\": [{\"angle\": str, \"headline\": str, \"why_it_beats_competitor\": str}]}"
+            )
+            llm_res = await _chat_completion_json(
+                "Return strict JSON only.", prompt, temperature=0.35
+            )
+            if isinstance(llm_res.get("angles"), list) and len(llm_res["angles"]) >= 3:
+                rewritten_angles = llm_res["angles"][:3]
+                used_llm = True
+        except Exception:
+            pass
+
+    return {
+        "vertical_key": vertical_key,
+        "detected_hook_type": hook_type,
+        "mfa_policy_risks": mfa_risks,
+        "page_structure": page_structure,
+        "superior_2026_angles": rewritten_angles,
+        "used_llm": used_llm,
     }

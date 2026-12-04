@@ -475,6 +475,17 @@
           </div>
           <pre id="shieldBox">Click "Generate Cloudflare IVT Worker" for edge bot-blocking code, or "Build 2026 RSOC Bridge Page" to create &amp; preview a compliant landing page.</pre>
         </div>
+
+        <div class="card">
+          <h2>AI Funnel &amp; Hook Dissector (Outrank Competitor Ads)</h2>
+          <div class="sub">Paste a competitor landing URL and/or ad copy from Meta/Google/TikTok to extract their hook, page structure, ad density, and rewrite 3 superior 2026-compliant angles.</div>
+          <div class="form-row">
+            <input id="dissectorUrl" type="text" placeholder="Competitor Landing URL (https://...)" />
+            <input id="dissectorAdText" type="text" placeholder="Competitor Ad Copy / Hook (e.g. Before You Install Solar in 2026...)" />
+            <button class="btn btn-purple" onclick="runFunnelDissector()">Dissect Funnel &amp; Rewrite 3 Angles</button>
+          </div>
+          <pre id="dissectorBox">Paste a competitor URL or ad copy above and click "Dissect Funnel & Rewrite 3 Angles".</pre>
+        </div>
       </section>
     </main>
   </div>
@@ -1209,6 +1220,27 @@
         }
       } catch (err) {
         box.textContent = 'Bridge Builder Error: ' + err.message;
+      }
+    }
+
+    async function runFunnelDissector() {
+      const box = document.getElementById('dissectorBox');
+      const competitor_url = document.getElementById('dissectorUrl').value.trim();
+      const competitor_ad_text = document.getElementById('dissectorAdText').value.trim();
+      const vertical_key = document.getElementById('arbVerticalSelect').value;
+      if (!competitor_url && !competitor_ad_text) {
+        box.textContent = 'Please paste a Competitor Landing URL or Competitor Ad Copy first.';
+        return;
+      }
+      box.textContent = 'Dissecting competitor funnel, ad density & psychological hook...';
+      try {
+        const res = await fetch('/arbitrage/radars/funnel-dissector', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ competitor_url, competitor_ad_text, vertical_key })
+        });
+        box.textContent = JSON.stringify(await res.json(), null, 2);
+      } catch (err) {
+        box.textContent = 'Funnel Dissector Error: ' + err.message;
       }
     }
 
