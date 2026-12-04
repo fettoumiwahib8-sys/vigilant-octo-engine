@@ -115,6 +115,15 @@
     </div>
 
     <div class="card">
+      <h2>🚀 Google SEO &amp; PAA Lab (Featured Snippets &amp; Semantic Entities)</h2>
+      <div class="form-row">
+        <input id="seoKwInput" type="text" placeholder="Enter keyword (e.g. morning routine for better sleep)" />
+        <button class="btn btn-purple" onclick="runSeoPaaLab()">Mine Google PAA &amp; Entities</button>
+      </div>
+      <pre id="seoLabBox">Enter a keyword above to extract live Google People Also Ask questions and NLP Semantic Entities.</pre>
+    </div>
+
+    <div class="card">
       <h2>Growth &amp; Traffic Studio — Section 1: Blogging (Promo Pack, Pinterest Pin &amp; GSC)</h2>
       <div class="form-row">
         <button class="btn btn-purple" onclick="runPromoPack()">Generate Promo Pack</button>
@@ -504,8 +513,48 @@
           <div style="font-size:12px; color:var(--amber);">💡 Digital Product: ${n.digital_product_idea || '-'}</div>
           <div style="display:flex; flex-wrap:wrap; gap:6px;">${boardsHtml}</div>
           <div class="pill-list" style="margin-top:4px;">${kwHtml}</div>
+          <div style="margin-top:6px;">
+            <button class="btn btn-sm btn-green" onclick='launchSiteFromNiche(${JSON.stringify({
+              micro_niche: n.micro_niche,
+              pinterest_boards: n.pinterest_boards || [],
+              starter_keywords: n.starter_keywords || []
+            }).replace(/'/g, "&#39;")})'>⚡ Launch as New Site</button>
+          </div>
         `;
         grid.appendChild(card);
+      }
+    }
+
+    async function launchSiteFromNiche(payload) {
+      const meta = document.getElementById('nicheRadarMeta');
+      meta.textContent = `Creating site blueprint for "${payload.micro_niche}"...`;
+      try {
+        const res = await fetch('/sites/launch-from-niche', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) { meta.textContent = data.detail || 'Launch error'; return; }
+        meta.textContent = `✅ Created ${data.site.site_id} (${data.site.domain}) with ${data.queued_keywords} queued keywords!`;
+        await loadDashboard();
+      } catch (err) {
+        meta.textContent = 'Launch Error: ' + err.message;
+      }
+    }
+
+    async function runSeoPaaLab() {
+      const box = document.getElementById('seoLabBox');
+      const kw = document.getElementById('seoKwInput').value.trim() || document.getElementById('kwInput').value.trim();
+      if (!kw) { box.textContent = 'Enter a keyword first.'; return; }
+      box.textContent = `Mining live Google PAA questions & semantic entities for "${kw}"...`;
+      try {
+        const res = await fetch('/seo/paa', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ keyword: kw, limit: 6 })
+        });
+        box.textContent = JSON.stringify(await res.json(), null, 2);
+      } catch (err) {
+        box.textContent = 'SEO Lab Error: ' + err.message;
       }
     }
 

@@ -475,6 +475,32 @@ class BeastPlatformTests(unittest.TestCase):
         self.assertEqual(audit["seo_score"], 100)
         self.assertEqual(audit["grade"], "A+")
 
+    def test_add_site_to_registry_enforces_cap(self) -> None:
+        import json
+        from pathlib import Path
+        import tempfile
+        from unittest.mock import patch
+        import sites
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_sites = Path(tmpdir) / "sites.json"
+            tmp_sites.write_text(json.dumps({"sites": []}), encoding="utf-8")
+            with patch.object(sites, "SITES_FILE", tmp_sites), patch.object(sites, "FALLBACK_SITES_FILE", tmp_sites):
+                created = sites.add_site_to_registry(
+                    SiteConfig(
+                        site_id="site-99",
+                        domain="niche99.blogspot.com",
+                        publish_platform="blogger",
+                        niche_name="Smart Pantry Systems",
+                        target_audience="Homeowners",
+                    )
+                )
+                self.assertEqual(created.site_id, "site-99")
+                loaded = sites.load_sites()
+                self.assertEqual(len(loaded), 1)
+                with self.assertRaises(ValueError):
+                    sites.add_site_to_registry(created)
+
 
 if __name__ == "__main__":
     unittest.main()

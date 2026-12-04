@@ -83,3 +83,17 @@ def get_site(site_id: str) -> SiteConfig:
         if site.site_id == site_id:
             return site
     raise KeyError(f"Site '{site_id}' not found in sites.json.")
+
+
+def add_site_to_registry(new_site: SiteConfig) -> SiteConfig:
+    """Append a new site to sites.json while enforcing MAX_SITES (20) and unique site_id."""
+    target = SITES_FILE if SITES_FILE.exists() else FALLBACK_SITES_FILE
+    existing = load_sites() if target.exists() else []
+    if len(existing) >= MAX_SITES:
+        raise ValueError(f"Portfolio cap reached ({MAX_SITES} sites max).")
+    if any(s.site_id == new_site.site_id for s in existing):
+        raise ValueError(f"Site '{new_site.site_id}' already exists.")
+
+    payload = {"sites": [s.model_dump() for s in existing] + [new_site.model_dump()]}
+    target.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    return new_site

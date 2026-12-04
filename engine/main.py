@@ -34,8 +34,8 @@ from pruner import analyze_gsc_opportunities, refresh_existing_post
 from publisher import build_and_inject_in_article_images, notify_indexnow, publish_article
 from quality_gate import enhance_article_ux, evaluate_draft, inject_affiliate_links, inject_faq_schema
 from research import build_research_brief, fetch_super_trends, fetch_trend_topics
-from seo_optimizer import audit_article_seo, fetch_paa_questions
-from sites import get_site, load_sites
+from seo_optimizer import audit_article_seo, fetch_paa_questions, fetch_semantic_entities
+from sites import SiteConfig, add_site_to_registry, get_site, load_sites
 import storage
 
 app = FastAPI(
@@ -588,9 +588,71 @@ class SeoPaaRequest(BaseModel):
 
 @app.post("/seo/paa")
 async def api_seo_paa(req: SeoPaaRequest) -> dict:
-    """Mine real-time Google Autocomplete People-Also-Ask question queries."""
-    questions = await fetch_paa_questions(req.keyword, limit=req.limit)
-    return {"keyword": req.keyword, "questions": questions, "count": len(questions)}
+    """Mine real-time Google Autocomplete People-Also-Ask question queries + semantic entities."""
+    questions, entities = await __import__("asyncio").gather(
+        fetch_paa_questions(req.keyword, limit=req.limit),
+        fetch_semantic_entities(req.keyword, limit=10),
+    )
+    return {
+        "keyword": req.keyword,
+        "questions": questions,
+        "semantic_entities": entities,
+        "count": len(questions),
+    }
+
+
+class LaunchNicheSiteRequest(BaseModel):
+    micro_niche: str
+    domain: str = ""
+    publish_platform: str = "blogger"
+    pinterest_boards: list[str] = []
+    starter_keywords: list[str] = []
+
+
+@app.post("/sites/launch-from-niche")
+def api_launch_site_from_niche(req: LaunchNicheSiteRequest) -> dict:
+    """1-click create a new site in sites.json from a Micro-Niche Radar card & seed its queue."""
+    import re as _re
+
+    existing = load_sites()
+    next_num = len(existing) + 1
+    site_id = f"site-{next_num:02d}"
+    while any(s.site_id == site_id for s in existing):
+        next_num += 1
+        site_id = f"site-{next_num:02d}"
+
+    slug = _re.sub(r"[^a-z0-9]+", "-", req.micro_niche.lower()).strip("-")[:35] or site_id
+    domain = req.domain.strip() or f"{slug}.blogspot.com"
+    boards = [
+        {
+            "id": f"board-{i+1}",
+            "name": b,
+            "slug": _re.sub(r"[^a-z0-9]+", "-", b.lower()).strip("-"),
+            "keywords": [b.lower()],
+        }
+        for i, b in enumerate(req.pinterest_boards[:3])
+        if b.strip()
+    ]
+    new_site = SiteConfig(
+        site_id=site_id,
+        enabled=False,
+        account_type="blog",
+        publish_platform=req.publish_platform if req.publish_platform in ("wordpress", "blogger", "github_pages") else "blogger",
+        domain=domain,
+        niche_name=req.micro_niche,
+        target_audience=f"Readers interested in {req.micro_niche}",
+        qdrant_collection=f"beast_{site_id.replace('-', '_')}",
+        niche_keywords=req.starter_keywords[:5],
+        pinterest_boards=boards,
+        default_publish_status="draft",
+    )
+    try:
+        created = add_site_to_registry(new_site)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    added_kws = storage.enqueue_keywords(site_id, req.starter_keywords[:5], category="Guides")
+    return {"status": "created_disabled_ready_for_keys", "site": created.model_dump(), "queued_keywords": added_kws}
 
 
 class SeoAuditRequest(BaseModel):
