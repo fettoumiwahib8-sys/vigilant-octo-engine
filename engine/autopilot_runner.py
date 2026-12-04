@@ -10,6 +10,7 @@ from config import settings
 from digital_products import publish_digital_product_pin
 from media import fetch_and_optimize_webp
 from memory import VectorMemory
+from miner import mine_longtail_keywords
 from models import InternalLinkSuggestion, TopicInput
 from pinterest_radar import (
     analyze_winning_pins,
@@ -56,8 +57,18 @@ async def run_site_cycle(site, memory: VectorMemory) -> dict:
         return await run_digital_product_cycle(site)
     report = {"site_id": site.site_id, "account_type": "blog", "article": None, "pin": None}
 
-    # 1. Pick next queued Evergreen keyword or top Pinterest Trend topic
+    # 1. Pick next queued Evergreen keyword, auto-refill from Google Suggest if empty, or fallback to Trends
     queued = storage.pop_next_keyword(site.site_id)
+    if not queued:
+        seed = (site.niche_keywords[0] if site.niche_keywords else site.niche_name).strip()
+        try:
+            mined = await mine_longtail_keywords(seed, limit=10)
+            if mined:
+                storage.enqueue_keywords(site.site_id, mined, category="Guides")
+                queued = storage.pop_next_keyword(site.site_id)
+        except Exception:
+            queued = None
+
     if queued:
         keyword = queued["keyword"]
         category = queued["category"]
