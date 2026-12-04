@@ -547,6 +547,29 @@ async def api_pinterest_niche_analyzer(req: PinterestRadarRequest) -> dict:
     return await analyze_pinterest_niche_profitability(site, limit=req.limit)
 
 
+PINTEREST_IDEA_CATEGORIES = {
+    "home_decor": "https://www.pinterest.com/ideas/home-decor/935249274030/",
+    "diy_and_crafts": "https://www.pinterest.com/ideas/diy-and-crafts/934876475639/",
+    "food_and_drink": "https://www.pinterest.com/ideas/food-and-drink/918530398158/",
+    "design": "https://www.pinterest.com/ideas/design/902267521015/",
+    "beauty": "https://www.pinterest.com/ideas/beauty/935541271955/",
+    "travel": "https://www.pinterest.com/ideas/travel/908182459161/",
+    "womens_fashion": "https://www.pinterest.com/ideas/womens-fashion/948967005229/",
+}
+
+
+@app.get("/pinterest/live-ideas")
+async def api_pinterest_live_ideas(category: str = "home_decor", limit: int = 24) -> dict:
+    """Fetch live trending sub-topics directly from Pinterest Ideas pages."""
+    import httpx as _httpx
+    from niche_radar import USER_AGENT, fetch_pinterest_ideas
+
+    url = PINTEREST_IDEA_CATEGORIES.get(category, PINTEREST_IDEA_CATEGORIES["home_decor"])
+    async with _httpx.AsyncClient(timeout=12.0, follow_redirects=True, headers={"User-Agent": USER_AGENT}) as client:
+        ideas = await fetch_pinterest_ideas(client, url, limit=limit)
+    return {"category": category, "count": len(ideas), "trends": ideas}
+
+
 class NicheRadarRequest(BaseModel):
     seed: str = "auto"
     category_key: str = "home_organization"

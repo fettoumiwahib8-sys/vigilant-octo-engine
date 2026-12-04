@@ -125,6 +125,25 @@
     </div>
 
     <div class="card">
+      <h2>📌 Pinterest Trends &amp; Live Idea Explorer</h2>
+      <div class="form-row">
+        <select id="pinTrendCat">
+          <option value="home_decor">Home Decor &amp; Organization</option>
+          <option value="diy_and_crafts">DIY, Tiny Homes &amp; Crafts</option>
+          <option value="food_and_drink">Food, Meal Prep &amp; Recipes</option>
+          <option value="design">Design, Notion &amp; Templates</option>
+          <option value="beauty">Beauty &amp; Wellness</option>
+          <option value="travel">Travel &amp; Vanlife</option>
+          <option value="womens_fashion">Women's Fashion</option>
+        </select>
+        <button class="btn btn-purple" onclick="runPinterestLiveTrends()">📌 Fetch Live Pinterest Trends</button>
+        <button class="btn btn-green" onclick="runPinterestSiteAnalyzer()">🔥 Score Trends for Selected Site</button>
+      </div>
+      <div id="pinTrendsPills" class="pill-list"></div>
+      <pre id="pinTrendsBox">Click "Fetch Live Pinterest Trends" to pull real-time trending topics from Pinterest.</pre>
+    </div>
+
+    <div class="card">
       <h2>Growth &amp; Traffic Studio — Section 1: Blogging (Promo Pack, Pinterest Pin &amp; GSC)</h2>
       <div class="form-row">
         <button class="btn btn-purple" onclick="runPromoPack()">Generate Promo Pack</button>
@@ -579,6 +598,46 @@
         box.textContent = JSON.stringify(await res.json(), null, 2);
       } catch (err) {
         box.textContent = 'Competitor Spy Error: ' + err.message;
+      }
+    }
+
+    async function runPinterestLiveTrends() {
+      const cat = document.getElementById('pinTrendCat').value;
+      const pills = document.getElementById('pinTrendsPills');
+      const box = document.getElementById('pinTrendsBox');
+      box.textContent = `Fetching live Pinterest Trends for ${cat}...`;
+      pills.innerHTML = '';
+      try {
+        const res = await fetch(`/pinterest/live-ideas?category=${encodeURIComponent(cat)}&limit=24`);
+        const data = await res.json();
+        box.textContent = `Found ${data.count} live Pinterest trending topics in "${cat}". Click any pill to use it!`;
+        for (const t of (data.trends || [])) {
+          const span = document.createElement('span');
+          span.className = 'pill';
+          span.textContent = t;
+          span.onclick = () => {
+            setKeyword(t);
+            document.getElementById('seoKwInput').value = t;
+          };
+          pills.appendChild(span);
+        }
+      } catch (err) {
+        box.textContent = 'Pinterest Trends Error: ' + err.message;
+      }
+    }
+
+    async function runPinterestSiteAnalyzer() {
+      const site_id = document.getElementById('siteSelect').value;
+      const box = document.getElementById('pinTrendsBox');
+      box.textContent = `Scoring Pinterest Trends & Seasonal Timing for ${site_id}...`;
+      try {
+        const res = await fetch('/pinterest/niche-analyzer', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ site_id, limit: 8 })
+        });
+        box.textContent = JSON.stringify(await res.json(), null, 2);
+      } catch (err) {
+        box.textContent = 'Analyzer Error: ' + err.message;
       }
     }
 
