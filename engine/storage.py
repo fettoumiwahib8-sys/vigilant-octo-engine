@@ -512,7 +512,7 @@ def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
     with _connect() as conn:
         rows = conn.execute(
             """
-            SELECT id, title, post_url, keyword, status, word_count, quality_score, created_at
+            SELECT id, title, post_url, keyword, status, word_count, quality_score, published_at
             FROM published_ledger
             WHERE site_id = ?
             ORDER BY id DESC
@@ -772,7 +772,7 @@ def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
     with _connect() as conn:
         rows = conn.execute(
             """
-            SELECT id, title, post_url, keyword, status, word_count, quality_score, created_at
+            SELECT id, title, post_url, keyword, status, word_count, quality_score, published_at
             FROM published_ledger
             WHERE site_id = ?
             ORDER BY id DESC
@@ -1040,7 +1040,7 @@ def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
     with _connect() as conn:
         rows = conn.execute(
             """
-            SELECT id, title, post_url, keyword, status, word_count, quality_score, created_at
+            SELECT id, title, post_url, keyword, status, word_count, quality_score, published_at
             FROM published_ledger
             WHERE site_id = ?
             ORDER BY id DESC
@@ -1386,7 +1386,7 @@ def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
     with _connect() as conn:
         rows = conn.execute(
             """
-            SELECT id, title, post_url, keyword, status, word_count, quality_score, created_at
+            SELECT id, title, post_url, keyword, status, word_count, quality_score, published_at
             FROM published_ledger
             WHERE site_id = ?
             ORDER BY id DESC
@@ -1727,7 +1727,7 @@ def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
     with _connect() as conn:
         rows = conn.execute(
             """
-            SELECT id, title, post_url, keyword, status, word_count, quality_score, created_at
+            SELECT id, title, post_url, keyword, status, word_count, quality_score, published_at
             FROM published_ledger
             WHERE site_id = ?
             ORDER BY id DESC
@@ -1969,7 +1969,7 @@ def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
     with _connect() as conn:
         rows = conn.execute(
             """
-            SELECT id, title, post_url, keyword, status, word_count, quality_score, created_at
+            SELECT id, title, post_url, keyword, status, word_count, quality_score, published_at
             FROM published_ledger
             WHERE site_id = ?
             ORDER BY id DESC
