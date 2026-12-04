@@ -384,11 +384,11 @@ def restyle_existing_site(site_id: str = "site-02") -> list[str]:
             )
             updated.append(p.name)
 
-    verify_meta = (
-        '<meta name="p:domain_verify" content="8582136f16a76f5e73573d6889490aeb"/>'
-        if site_id == "site-02"
-        else ""
-    )
+    verify_tags = {
+        "site-02": '<meta name="p:domain_verify" content="8582136f16a76f5e73573d6889490aeb"/>',
+        "site-03": '<meta name="p:domain_verify" content="303ce0378bf42762021d661b827ebdfa"/>',
+    }
+    verify_meta = verify_tags.get(site_id, "")
     (site_dir / "index.html").write_text(
         render_index_page(
             site_name=site.niche_name,

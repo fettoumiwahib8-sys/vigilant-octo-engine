@@ -362,11 +362,11 @@ def publish_to_static_site(
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )
-    verify_meta = (
-        '<meta name="p:domain_verify" content="8582136f16a76f5e73573d6889490aeb"/>'
-        if site.site_id == "site-02"
-        else ""
-    )
+    verify_tags = {
+        "site-02": '<meta name="p:domain_verify" content="8582136f16a76f5e73573d6889490aeb"/>',
+        "site-03": '<meta name="p:domain_verify" content="303ce0378bf42762021d661b827ebdfa"/>',
+    }
+    verify_meta = verify_tags.get(site.site_id, "")
     index_html = render_index_page(
         site_name=site.niche_name,
         target_audience=site.target_audience,

@@ -68,6 +68,7 @@ def export_all(base_url: str) -> dict:
     (DOCS_DIR / "index.html").write_text(
         "<!DOCTYPE html><html><head><meta charset='utf-8'>"
         '<meta name="p:domain_verify" content="8582136f16a76f5e73573d6889490aeb"/>'
+        '<meta name="p:domain_verify" content="303ce0378bf42762021d661b827ebdfa"/>'
         "<title>Pinterest Feeds</title></head>"
         f"<body><h1>Pinterest RSS & Bulk CSV Feeds</h1><ul>{links}</ul></body></html>",
         encoding="utf-8",
