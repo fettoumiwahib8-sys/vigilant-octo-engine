@@ -13,6 +13,11 @@ from arbitrage import (
     calculate_arbitrage_economics,
     evaluate_arbitrage_compliance,
 )
+from arbitrage_radars import (
+    build_whale_spy_urls,
+    evaluate_subsource_kill_switch,
+    scan_arbitrage_spread_radar,
+)
 from competitor_spy import scan_easy_win_opportunity, spy_on_niche_competitors
 from config import settings
 from digital_products import (
@@ -914,3 +919,60 @@ def api_arbitrage_campaign_pack(req: ArbitrageCampaignPackRequest) -> dict:
 def api_arbitrage_campaigns(limit: int = 20) -> list[dict]:
     """List saved arbitrage campaigns from SQLite."""
     return storage.list_arbitrage_campaigns(limit=limit)
+
+
+class WhaleSpyRequest(BaseModel):
+    keyword: str
+    country: str = "US"
+
+
+class SpreadRadarRequest(BaseModel):
+    seed_topic: str
+    vertical_key: str = "home_solar_improvement"
+    limit: int = 8
+
+
+class KillSwitchRow(BaseModel):
+    sub_id: str
+    spend_usd: float
+    revenue_usd: float
+    ctr_pct: float
+    avg_dwell_sec: float = 30.0
+
+
+class KillSwitchRequest(BaseModel):
+    subsources: list[KillSwitchRow]
+    max_safe_ctr_pct: float = 5.0
+    min_safe_dwell_sec: float = 15.0
+    min_scale_roas_pct: float = 150.0
+    kill_roas_pct: float = 105.0
+    min_spend_for_kill_usd: float = 15.0
+
+
+@app.post("/arbitrage/radars/spy-urls")
+def api_whale_spy_urls(req: WhaleSpyRequest) -> dict:
+    """Generate 1-click Whale Ad Spy links (Meta Ad Library, Google Transparency, TikTok)."""
+    return build_whale_spy_urls(keyword=req.keyword, country=req.country)
+
+
+@app.post("/arbitrage/radars/spread-scanner")
+async def api_spread_scanner(req: SpreadRadarRequest) -> dict:
+    """Scan live suggestions for high-RPM CPC-vs-RPM spreads and 5 compliant RSOC terms."""
+    return await scan_arbitrage_spread_radar(
+        seed_topic=req.seed_topic,
+        vertical_key=req.vertical_key,
+        limit=req.limit,
+    )
+
+
+@app.post("/arbitrage/radars/kill-switch")
+def api_kill_switch_guard(req: KillSwitchRequest) -> dict:
+    """Audit per-UTM sub-sources for IVT/CTR spikes and ROAS kill-switches."""
+    return evaluate_subsource_kill_switch(
+        subsources=[row.model_dump() for row in req.subsources],
+        max_safe_ctr_pct=req.max_safe_ctr_pct,
+        min_safe_dwell_sec=req.min_safe_dwell_sec,
+        min_scale_roas_pct=req.min_scale_roas_pct,
+        kill_roas_pct=req.kill_roas_pct,
+        min_spend_for_kill_usd=req.min_spend_for_kill_usd,
+    )

@@ -606,6 +606,45 @@ class BeastPlatformTests(unittest.TestCase):
         saved = storage.list_arbitrage_campaigns(limit=5)
         self.assertTrue(any(c["topic"] == "Battery-Free Direct Solar Kit" for c in saved))
 
+    def test_whale_arbitrage_radars(self) -> None:
+        import asyncio
+        from unittest.mock import AsyncMock, patch
+        from arbitrage_radars import (
+            build_whale_spy_urls,
+            evaluate_subsource_kill_switch,
+            scan_arbitrage_spread_radar,
+            score_keyword_arbitrage_spread,
+        )
+
+        spy = build_whale_spy_urls("solar panel quotes", country="US")
+        self.assertIn("facebook.com/ads/library", spy["spy_links"]["meta_ad_library"])
+        self.assertIn("adstransparency.google.com", spy["spy_links"]["google_ads_transparency"])
+        self.assertGreaterEqual(len(spy["whale_checklist"]), 3)
+
+        spread = score_keyword_arbitrage_spread("home solar panel quotes 2026", "home_solar_improvement")
+        self.assertIn("quotes", spread["matched_intent_modifiers"])
+        self.assertGreater(spread["est_display_rpm_usd"], 18.0)
+
+        with patch(
+            "arbitrage_radars._fetch_google_suggest",
+            new=AsyncMock(return_value=["solar panel quotes 2026", "solar tax credit cost", "best solar rebate"]),
+        ):
+            radar_res = asyncio.run(scan_arbitrage_spread_radar("solar panel", "home_solar_improvement", limit=5))
+        self.assertLessEqual(len(radar_res["rsoc_compliant_5_terms"]), 5)
+        self.assertGreaterEqual(radar_res["opportunities_count"], 1)
+
+        ks = evaluate_subsource_kill_switch(
+            [
+                {"sub_id": "winner_ad", "spend_usd": 40.0, "revenue_usd": 72.0, "ctr_pct": 2.0, "avg_dwell_sec": 45.0},
+                {"sub_id": "ivt_bomb", "spend_usd": 20.0, "revenue_usd": 15.0, "ctr_pct": 7.5, "avg_dwell_sec": 20.0},
+                {"sub_id": "loser_ad", "spend_usd": 30.0, "revenue_usd": 20.0, "ctr_pct": 1.5, "avg_dwell_sec": 30.0},
+            ]
+        )
+        actions = {d["sub_id"]: d["action"] for d in ks["decisions"]}
+        self.assertEqual(actions["winner_ad"], "SCALE_WINNER")
+        self.assertEqual(actions["ivt_bomb"], "PAUSE_IVT")
+        self.assertEqual(actions["loser_ad"], "KILL_LOSS")
+
 
 if __name__ == "__main__":
     unittest.main()

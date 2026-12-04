@@ -214,6 +214,12 @@
         <button class="btn btn-purple" onclick="runArbCampaignPack()">Generate &amp; Save Campaign Pack</button>
         <button class="btn" onclick="loadArbCampaigns()">Load Saved Campaigns</button>
       </div>
+      <div class="form-row" style="margin-top:8px;">
+        <button class="btn btn-purple" onclick="runWhaleSpyRadar()">Whale Ad Spy Radar (Meta/Google/TikTok)</button>
+        <button class="btn btn-green" onclick="runSpreadRadar()">CPC-vs-RPM Spread &amp; RSOC Radar</button>
+        <button class="btn btn-amber" onclick="runKillSwitchGuard()">IVT &amp; ROAS Kill-Switch Guard (Demo)</button>
+      </div>
+      <div id="whaleSpyLinks" style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;"></div>
       <pre id="arbBox">Configure spend/CPC/RPM or enter a topic &amp; landing URL above to run 2026 arbitrage math, compliance audit, or UTM-isolated campaign generation.</pre>
     </div>
 
@@ -818,6 +824,74 @@
         box.textContent = JSON.stringify(await res.json(), null, 2);
       } catch (err) {
         box.textContent = 'Load Campaigns Error: ' + err.message;
+      }
+    }
+
+    async function runWhaleSpyRadar() {
+      const box = document.getElementById('arbBox');
+      const linksDiv = document.getElementById('whaleSpyLinks');
+      const keyword = document.getElementById('arbTopic').value.trim() || 'solar panel rebates 2026';
+      box.textContent = `Generating Whale Ad Spy links for "${keyword}"...`;
+      linksDiv.innerHTML = '';
+      try {
+        const res = await fetch('/arbitrage/radars/spy-urls', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ keyword, country: 'US' })
+        });
+        const data = await res.json();
+        box.textContent = JSON.stringify(data, null, 2);
+        const labels = {
+          meta_ad_library: 'Open Meta Ad Library',
+          google_ads_transparency: 'Open Google Transparency',
+          tiktok_creative_center: 'Open TikTok Top Ads',
+          pinterest_trends: 'Open Pinterest Trends'
+        };
+        for (const [k, url] of Object.entries(data.spy_links || {})) {
+          const a = document.createElement('a');
+          a.href = url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.className = 'btn btn-sm';
+          a.textContent = labels[k] || k;
+          linksDiv.appendChild(a);
+        }
+      } catch (err) {
+        box.textContent = 'Whale Spy Radar Error: ' + err.message;
+      }
+    }
+
+    async function runSpreadRadar() {
+      const box = document.getElementById('arbBox');
+      const seed_topic = document.getElementById('arbTopic').value.trim() || 'home solar rebate';
+      const vertical_key = document.getElementById('arbVerticalSelect').value;
+      box.textContent = `Scanning live CPC-vs-RPM spreads & RSOC terms for "${seed_topic}"...`;
+      try {
+        const res = await fetch('/arbitrage/radars/spread-scanner', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ seed_topic, vertical_key, limit: 8 })
+        });
+        box.textContent = JSON.stringify(await res.json(), null, 2);
+      } catch (err) {
+        box.textContent = 'Spread Radar Error: ' + err.message;
+      }
+    }
+
+    async function runKillSwitchGuard() {
+      const box = document.getElementById('arbBox');
+      box.textContent = 'Running Sub-Source IVT & ROAS Kill-Switch audit...';
+      const demoSubsources = [
+        { sub_id: 'ad_1_fb_feed', spend_usd: 40.0, revenue_usd: 72.0, ctr_pct: 2.1, avg_dwell_sec: 44.0 },
+        { sub_id: 'ad_2_native_widget', spend_usd: 25.0, revenue_usd: 18.0, ctr_pct: 7.4, avg_dwell_sec: 11.0 },
+        { sub_id: 'ad_3_tiktok_broad', spend_usd: 30.0, revenue_usd: 21.0, ctr_pct: 1.8, avg_dwell_sec: 28.0 }
+      ];
+      try {
+        const res = await fetch('/arbitrage/radars/kill-switch', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ subsources: demoSubsources })
+        });
+        box.textContent = JSON.stringify(await res.json(), null, 2);
+      } catch (err) {
+        box.textContent = 'Kill-Switch Guard Error: ' + err.message;
       }
     }
 
