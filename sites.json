@@ -1,5 +1,4 @@
 {
-  "max_sites": 20,
   "sites": [
     {
       "site_id": "site-01",
@@ -22,9 +21,21 @@
       "webhook_url": "",
       "daily_publish_limit": 15,
       "default_publish_status": "publish",
+      "rss_feeds": [
+        "https://www.reddit.com/r/fitness/.rss",
+        "https://www.reddit.com/r/getdisciplined/.rss"
+      ],
+      "niche_keywords": [
+        "morning routine",
+        "home workout",
+        "healthy habits",
+        "sleep optimization",
+        "meal prep"
+      ],
+      "affiliate_rules": {},
+      "gsc_site_url": "",
       "pinterest_access_token": "",
       "pinterest_board_id": "",
-      "pinterest_daily_limit": 2,
       "pinterest_boards": [
         {
           "board_id": "board-routines",
@@ -63,17 +74,7 @@
           ]
         }
       ],
-      "rss_feeds": [
-        "https://www.reddit.com/r/fitness/.rss",
-        "https://www.reddit.com/r/getdisciplined/.rss"
-      ],
-      "niche_keywords": [
-        "morning routine",
-        "home workout",
-        "healthy habits",
-        "sleep optimization",
-        "meal prep"
-      ]
+      "pinterest_daily_limit": 2
     },
     {
       "site_id": "site-02",
@@ -144,38 +145,82 @@
     },
     {
       "site_id": "site-03",
-      "enabled": false,
-      "domain": "example-ev-tech.com",
-      "wp_url": "https://example-ev-tech.com",
-      "wp_username": "admin",
+      "enabled": true,
+      "account_type": "blog",
+      "publish_platform": "github_pages",
+      "domain": "fettoumiwahib8-sys.github.io/vigilant-octo-engine/sites/site-03",
+      "wp_url": "",
+      "wp_username": "",
       "wp_app_password": "",
-      "niche_name": "Electric Vehicles & Auto Tech",
-      "target_audience": "US, Canada, UK EV buyers and auto enthusiasts",
-      "qdrant_collection": "articles_site_03",
+      "blogger_blog_id": "",
+      "blogger_oauth_token": "",
+      "niche_name": "ADHD-Friendly Notion Side Hustle OS",
+      "target_audience": "ADHD creators, solopreneurs and digital product builders",
+      "qdrant_collection": "beast_site_03",
       "indexnow_key": "",
       "onesignal_app_id": "",
       "onesignal_api_key": "",
       "postiz_integration_ids": [],
-      "daily_publish_limit": 15,
+      "webhook_url": "",
+      "daily_publish_limit": 5,
       "default_publish_status": "publish",
-      "rss_feeds": [
-        "https://www.reddit.com/r/electricvehicles/.rss"
-      ],
+      "rss_feeds": [],
       "niche_keywords": [
-        "electric vehicle",
-        "ev charging",
-        "tesla",
-        "battery",
-        "hybrid"
-      ]
+        "notion template for adhd side hustles",
+        "adhd friendly productivity planner digital",
+        "simple notion dashboard for solopreneurs",
+        "adhd compliant weekly planner template",
+        "minimalist notion setup for side hustle"
+      ],
+      "affiliate_rules": {},
+      "gsc_site_url": "",
+      "pinterest_access_token": "",
+      "pinterest_board_id": "",
+      "pinterest_boards": [
+        {
+          "id": "board-1",
+          "name": "ADHD Productivity Hacks",
+          "slug": "adhd-productivity-hacks",
+          "keywords": [
+            "adhd",
+            "productivity",
+            "focus"
+          ]
+        },
+        {
+          "id": "board-2",
+          "name": "Notion Templates for Side Hustles",
+          "slug": "notion-templates-for-side-hustles",
+          "keywords": [
+            "notion",
+            "template",
+            "dashboard"
+          ]
+        },
+        {
+          "id": "board-3",
+          "name": "Low-Effort Income Streams",
+          "slug": "low-effort-income-streams",
+          "keywords": [
+            "side hustle",
+            "income",
+            "solopreneur"
+          ]
+        }
+      ],
+      "pinterest_daily_limit": 3
     },
     {
       "site_id": "site-04",
       "enabled": false,
+      "account_type": "blog",
+      "publish_platform": "wordpress",
       "domain": "example-personal-finance.com",
       "wp_url": "https://example-personal-finance.com",
       "wp_username": "admin",
       "wp_app_password": "",
+      "blogger_blog_id": "",
+      "blogger_oauth_token": "",
       "niche_name": "Personal Finance, Investing & Side Hustles",
       "target_audience": "US, UK, Canada professionals seeking financial independence",
       "qdrant_collection": "articles_site_04",
@@ -183,6 +228,7 @@
       "onesignal_app_id": "",
       "onesignal_api_key": "",
       "postiz_integration_ids": [],
+      "webhook_url": "",
       "daily_publish_limit": 15,
       "default_publish_status": "publish",
       "rss_feeds": [],
@@ -192,15 +238,25 @@
         "budgeting",
         "passive income",
         "etf"
-      ]
+      ],
+      "affiliate_rules": {},
+      "gsc_site_url": "",
+      "pinterest_access_token": "",
+      "pinterest_board_id": "",
+      "pinterest_boards": [],
+      "pinterest_daily_limit": 5
     },
     {
       "site_id": "site-05",
       "enabled": false,
+      "account_type": "blog",
+      "publish_platform": "wordpress",
       "domain": "example-cybersecurity.com",
       "wp_url": "https://example-cybersecurity.com",
       "wp_username": "admin",
       "wp_app_password": "",
+      "blogger_blog_id": "",
+      "blogger_oauth_token": "",
       "niche_name": "Cybersecurity, Privacy & VPNs",
       "target_audience": "Global English-speaking remote workers and IT teams",
       "qdrant_collection": "articles_site_05",
@@ -208,6 +264,7 @@
       "onesignal_app_id": "",
       "onesignal_api_key": "",
       "postiz_integration_ids": [],
+      "webhook_url": "",
       "daily_publish_limit": 15,
       "default_publish_status": "publish",
       "rss_feeds": [],
@@ -217,15 +274,25 @@
         "data privacy",
         "password manager",
         "ransomware"
-      ]
+      ],
+      "affiliate_rules": {},
+      "gsc_site_url": "",
+      "pinterest_access_token": "",
+      "pinterest_board_id": "",
+      "pinterest_boards": [],
+      "pinterest_daily_limit": 5
     },
     {
       "site_id": "site-06",
       "enabled": false,
+      "account_type": "blog",
+      "publish_platform": "wordpress",
       "domain": "example-health-fitness.com",
       "wp_url": "https://example-health-fitness.com",
       "wp_username": "admin",
       "wp_app_password": "",
+      "blogger_blog_id": "",
+      "blogger_oauth_token": "",
       "niche_name": "Longevity, Nutrition & Home Fitness",
       "target_audience": "US & UK health-conscious adults",
       "qdrant_collection": "articles_site_06",
@@ -233,6 +300,7 @@
       "onesignal_app_id": "",
       "onesignal_api_key": "",
       "postiz_integration_ids": [],
+      "webhook_url": "",
       "daily_publish_limit": 15,
       "default_publish_status": "publish",
       "rss_feeds": [],
@@ -242,15 +310,25 @@
         "home workout",
         "protein",
         "sleep"
-      ]
+      ],
+      "affiliate_rules": {},
+      "gsc_site_url": "",
+      "pinterest_access_token": "",
+      "pinterest_board_id": "",
+      "pinterest_boards": [],
+      "pinterest_daily_limit": 5
     },
     {
       "site_id": "site-07",
       "enabled": false,
+      "account_type": "blog",
+      "publish_platform": "wordpress",
       "domain": "example-saas-reviews.com",
       "wp_url": "https://example-saas-reviews.com",
       "wp_username": "admin",
       "wp_app_password": "",
+      "blogger_blog_id": "",
+      "blogger_oauth_token": "",
       "niche_name": "B2B SaaS, CRM & No-Code Tools",
       "target_audience": "Small business owners and startup founders in Tier-1 countries",
       "qdrant_collection": "articles_site_07",
@@ -258,6 +336,7 @@
       "onesignal_app_id": "",
       "onesignal_api_key": "",
       "postiz_integration_ids": [],
+      "webhook_url": "",
       "daily_publish_limit": 15,
       "default_publish_status": "publish",
       "rss_feeds": [],
@@ -267,15 +346,25 @@
         "no-code",
         "workflow automation",
         "project management"
-      ]
+      ],
+      "affiliate_rules": {},
+      "gsc_site_url": "",
+      "pinterest_access_token": "",
+      "pinterest_board_id": "",
+      "pinterest_boards": [],
+      "pinterest_daily_limit": 5
     },
     {
       "site_id": "site-08",
       "enabled": false,
+      "account_type": "blog",
+      "publish_platform": "wordpress",
       "domain": "example-travel-gear.com",
       "wp_url": "https://example-travel-gear.com",
       "wp_username": "admin",
       "wp_app_password": "",
+      "blogger_blog_id": "",
+      "blogger_oauth_token": "",
       "niche_name": "Digital Nomad Travel & Carry-On Gear",
       "target_audience": "US & European frequent travelers and remote workers",
       "qdrant_collection": "articles_site_08",
@@ -283,6 +372,7 @@
       "onesignal_app_id": "",
       "onesignal_api_key": "",
       "postiz_integration_ids": [],
+      "webhook_url": "",
       "daily_publish_limit": 15,
       "default_publish_status": "publish",
       "rss_feeds": [],
@@ -292,15 +382,25 @@
         "travel tech",
         "remote work",
         "packing"
-      ]
+      ],
+      "affiliate_rules": {},
+      "gsc_site_url": "",
+      "pinterest_access_token": "",
+      "pinterest_board_id": "",
+      "pinterest_boards": [],
+      "pinterest_daily_limit": 5
     },
     {
       "site_id": "site-09",
       "enabled": false,
+      "account_type": "blog",
+      "publish_platform": "wordpress",
       "domain": "example-pets-care.com",
       "wp_url": "https://example-pets-care.com",
       "wp_username": "admin",
       "wp_app_password": "",
+      "blogger_blog_id": "",
+      "blogger_oauth_token": "",
       "niche_name": "Pet Nutrition, Training & Smart Pet Tech",
       "target_audience": "US, UK, Canada dog and cat owners",
       "qdrant_collection": "articles_site_09",
@@ -308,6 +408,7 @@
       "onesignal_app_id": "",
       "onesignal_api_key": "",
       "postiz_integration_ids": [],
+      "webhook_url": "",
       "daily_publish_limit": 15,
       "default_publish_status": "publish",
       "rss_feeds": [],
@@ -317,15 +418,25 @@
         "cat care",
         "gps collar",
         "dog training"
-      ]
+      ],
+      "affiliate_rules": {},
+      "gsc_site_url": "",
+      "pinterest_access_token": "",
+      "pinterest_board_id": "",
+      "pinterest_boards": [],
+      "pinterest_daily_limit": 5
     },
     {
       "site_id": "site-10",
       "enabled": false,
+      "account_type": "blog",
+      "publish_platform": "wordpress",
       "domain": "example-gardening-solar.com",
       "wp_url": "https://example-gardening-solar.com",
       "wp_username": "admin",
       "wp_app_password": "",
+      "blogger_blog_id": "",
+      "blogger_oauth_token": "",
       "niche_name": "Solar Power, Off-Grid & Urban Gardening",
       "target_audience": "US, Australia, Canada homeowners interested in sustainability",
       "qdrant_collection": "articles_site_10",
@@ -333,6 +444,7 @@
       "onesignal_app_id": "",
       "onesignal_api_key": "",
       "postiz_integration_ids": [],
+      "webhook_url": "",
       "daily_publish_limit": 15,
       "default_publish_status": "publish",
       "rss_feeds": [],
@@ -342,7 +454,13 @@
         "urban gardening",
         "home battery",
         "hydroponics"
-      ]
+      ],
+      "affiliate_rules": {},
+      "gsc_site_url": "",
+      "pinterest_access_token": "",
+      "pinterest_board_id": "",
+      "pinterest_boards": [],
+      "pinterest_daily_limit": 5
     }
   ]
 }

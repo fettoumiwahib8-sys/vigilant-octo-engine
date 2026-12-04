@@ -143,7 +143,7 @@ And weave in ALL relevant internal links using descriptive anchor text:
 8. FAQs & Key Takeaways: End with an FAQ section answering:
 {faqs_text}
 9. Zero AI Clichés: Write like a pragmatic practitioner. NEVER use generic filler ("In today's fast-paced world", "In today's digital age", "delve into", "game-changer", "revolutionize", "tapestry of", "in conclusion,", "let's dive in", "look no further", "navigating the").
-10. Word count target: at least {settings.min_word_count + 250} words of practical, detailed guidance so it comfortably exceeds {settings.min_word_count} words.
+10. Word count target: at least {settings.min_word_count + 450} words of practical, detailed guidance so it comfortably exceeds {settings.min_word_count} words even after copy-editing.
 
 Return STRICT JSON with keys:
 - "title": Compelling, accurate H1 title (55-68 chars) suitable for Google Discover (no misleading clickbait).
@@ -185,7 +185,7 @@ Polish this HTML article so it reads 100% like an experienced human practitioner
 1. Eliminate robotic transitions and AI clichés ("delve into", "in conclusion", "game-changer", "in today's digital age", "seamless", "elevate your", "let's dive in", "look no further", "it is important to note", "navigating the").
 2. Enforce Citation Capsule clarity: split any <p> longer than 90 words into crisp 2-3 sentence paragraphs, and vary sentence length naturally.
 3. Ensure balanced, objective E-E-A-T tone: keep trade-offs/limitations intact and remove any exaggerated claims ("guaranteed returns", "get rich quick", "miracle cure").
-4. Preserve all <h2>, <h3>, <table>, <ul>, <ol>, <div class="key-takeaway">, internal links, and external source links.
+4. Preserve all <h2>, <h3>, <table>, <ul>, <ol>, <div class="key-takeaway">, internal links, external source links, and keep total word count above {settings.min_word_count + 150} words (do NOT condense or delete sections).
 
 HTML to polish:
 {draft.html_content}
@@ -210,7 +210,10 @@ async def run_writer_pipeline(
     client = _get_client()
     enriched_brief = await extract_research_insights(client, topic, brief, site)
     draft = await write_article(client, topic, enriched_brief, internal_links, site)
-    return await polish_and_humanize(client, draft, site)
+    try:
+        return await polish_and_humanize(client, draft, site)
+    except Exception:
+        return draft
 
 
 async def fix_article_draft(

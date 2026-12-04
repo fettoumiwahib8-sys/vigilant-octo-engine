@@ -103,7 +103,7 @@ def next_available_site_id() -> str:
     """Return the first disabled placeholder site_id (e.g. site-03) or next sequential id."""
     existing = load_sites()
     for s in existing:
-        if not s.enabled and s.domain in ("", "example.com", "placeholder.example.com"):
+        if not s.enabled:
             return s.site_id
     next_num = len(existing) + 1
     candidate = f"site-{next_num:02d}"
@@ -120,7 +120,7 @@ def upsert_site_slot(new_site: SiteConfig) -> SiteConfig:
     replaced = False
     out: list[dict] = []
     for s in existing:
-        if s.site_id == new_site.site_id and not s.enabled and s.domain in ("", "example.com", "placeholder.example.com"):
+        if s.site_id == new_site.site_id and not s.enabled:
             out.append(new_site.model_dump())
             replaced = True
         else:
