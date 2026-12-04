@@ -459,6 +459,22 @@
           <div id="whaleSpyLinks" style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;"></div>
           <pre id="arbBox">Configure spend/CPC/RPM or enter a topic &amp; landing URL above to run 2026 arbitrage math, compliance audit, or Whale Radars.</pre>
         </div>
+
+        <div class="card">
+          <h2>2026 Arbitrage Bridge Builder &amp; Cloudflare Edge IVT Shield</h2>
+          <div class="sub">Generate zero-CLS RSOC/AdSense bridge pages and deploy a Cloudflare Worker that blocks bots &amp; datacenter ASNs before ads load.</div>
+          <div class="form-row">
+            <input id="shieldDomain" type="text" placeholder="Domain for Cloudflare Shield (e.g. myarbitragesite.com)" />
+            <input id="bridgeRsocTerms" type="text" placeholder="Optional 5 RSOC terms separated by | (auto-generated if empty)" />
+            <input id="bridgeAdsenseId" type="text" placeholder="Optional AdSense ID (ca-pub-...)" style="max-width:220px;" />
+          </div>
+          <div class="form-row" style="margin-top:10px;">
+            <button class="btn btn-amber" onclick="runCloudflareShield()">Generate Cloudflare IVT Worker</button>
+            <button class="btn btn-green" onclick="runBridgeBuilder()">Build 2026 RSOC Bridge Page</button>
+            <span id="bridgePreviewLink"></span>
+          </div>
+          <pre id="shieldBox">Click "Generate Cloudflare IVT Worker" for edge bot-blocking code, or "Build 2026 RSOC Bridge Page" to create &amp; preview a compliant landing page.</pre>
+        </div>
       </section>
     </main>
   </div>
@@ -1144,6 +1160,55 @@
         box.textContent = JSON.stringify(await res.json(), null, 2);
       } catch (err) {
         box.textContent = 'Kill-Switch Guard Error: ' + err.message;
+      }
+    }
+
+    async function runCloudflareShield() {
+      const box = document.getElementById('shieldBox');
+      const domain = document.getElementById('shieldDomain').value.trim() || 'example.com';
+      box.textContent = `Generating Cloudflare Edge IVT Worker for ${domain}...`;
+      try {
+        const res = await fetch('/arbitrage/shield/cloudflare-worker', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ domain, block_datacenter_asns: true, require_utm_on_paid: false })
+        });
+        const data = await res.json();
+        box.textContent = `=== DEPLOYMENT STEPS ===\n${(data.deployment_steps || []).join('\n')}\n\n=== wrangler.toml ===\n${data.wrangler_toml}\n\n=== worker.js ===\n${data.worker_js}`;
+      } catch (err) {
+        box.textContent = 'Shield Error: ' + err.message;
+      }
+    }
+
+    async function runBridgeBuilder() {
+      const box = document.getElementById('shieldBox');
+      const linkSlot = document.getElementById('bridgePreviewLink');
+      const site_id = document.getElementById('siteSelect').value;
+      const topic = document.getElementById('arbTopic').value.trim() || '2026 Battery-Free Solar Kit Cost Breakdown';
+      const verticalSel = document.getElementById('arbVerticalSelect');
+      const vertical_label = verticalSel.options[verticalSel.selectedIndex]?.text || 'Home & Energy';
+      const rawTerms = document.getElementById('bridgeRsocTerms').value.split('|').map(s => s.trim()).filter(Boolean);
+      const adsense_pub_id = document.getElementById('bridgeAdsenseId').value.trim();
+
+      box.textContent = `Building 2026 Zero-CLS Bridge Page for "${topic}"...`;
+      linkSlot.innerHTML = '';
+      try {
+        const res = await fetch('/arbitrage/bridge/generate', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            site_id,
+            topic,
+            vertical_label,
+            rsoc_terms: rawTerms.length ? rawTerms : null,
+            adsense_pub_id
+          })
+        });
+        const data = await res.json();
+        box.textContent = JSON.stringify(data, null, 2);
+        if (data.preview_url) {
+          linkSlot.innerHTML = `<a class="btn btn-purple btn-sm" href="${data.preview_url}" target="_blank">Open Bridge Preview</a>`;
+        }
+      } catch (err) {
+        box.textContent = 'Bridge Builder Error: ' + err.message;
       }
     }
 

@@ -18,6 +18,10 @@ from arbitrage_radars import (
     evaluate_subsource_kill_switch,
     scan_arbitrage_spread_radar,
 )
+from arbitrage_shield import (
+    build_2026_arbitrage_bridge_html,
+    generate_cloudflare_ivt_worker,
+)
 from competitor_spy import scan_easy_win_opportunity, spy_on_niche_competitors
 from config import settings
 from digital_products import (
@@ -976,3 +980,51 @@ def api_kill_switch_guard(req: KillSwitchRequest) -> dict:
         kill_roas_pct=req.kill_roas_pct,
         min_spend_for_kill_usd=req.min_spend_for_kill_usd,
     )
+
+
+class CloudflareWorkerRequest(BaseModel):
+    domain: str
+    block_datacenter_asns: bool = True
+    require_utm_on_paid: bool = False
+
+
+class BridgeGenerateRequest(BaseModel):
+    site_id: str
+    topic: str
+    vertical_label: str = "Home & Energy"
+    rsoc_terms: list[str] | None = None
+    adsense_pub_id: str = ""
+
+
+@app.post("/arbitrage/shield/cloudflare-worker")
+def api_cloudflare_ivt_worker(req: CloudflareWorkerRequest) -> dict:
+    """Generate a Cloudflare Edge IVT & Bot Shield worker.js + wrangler.toml."""
+    return generate_cloudflare_ivt_worker(
+        domain=req.domain,
+        block_datacenter_asns=req.block_datacenter_asns,
+        require_utm_on_paid=req.require_utm_on_paid,
+    )
+
+
+@app.post("/arbitrage/bridge/generate")
+def api_arbitrage_bridge_generate(req: BridgeGenerateRequest) -> dict:
+    """Build and save a 2026 zero-CLS RSOC/AdSense Arbitrage Bridge HTML page."""
+    get_site(req.site_id)
+    return build_2026_arbitrage_bridge_html(
+        site_id=req.site_id,
+        topic=req.topic,
+        vertical_label=req.vertical_label,
+        rsoc_terms=req.rsoc_terms,
+        adsense_pub_id=req.adsense_pub_id,
+    )
+
+
+@app.get("/arbitrage/bridge/preview/{site_id}/{slug}", response_class=HTMLResponse)
+def api_arbitrage_bridge_preview(site_id: str, slug: str) -> HTMLResponse:
+    """Serve a generated Arbitrage Bridge HTML page for instant browser preview."""
+    get_site(site_id)
+    safe_slug = "".join(c for c in slug if c.isalnum() or c == "-")
+    bridge_path = Path(__file__).resolve().parent / "data" / "bridges" / site_id / f"{safe_slug}.html"
+    if not bridge_path.exists():
+        raise HTTPException(status_code=404, detail="Bridge page not found. Generate it first.")
+    return HTMLResponse(bridge_path.read_text(encoding="utf-8"))

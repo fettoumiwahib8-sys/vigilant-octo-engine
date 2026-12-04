@@ -684,6 +684,41 @@ class BeastPlatformTests(unittest.TestCase):
         self.assertEqual(top["rpm_tier"], "$$$ High-RPM Arbitrage")
         self.assertGreaterEqual(top["heat_score"], 60.0)
 
+    def test_cloudflare_ivt_worker_and_2026_bridge_builder(self) -> None:
+        from pathlib import Path
+        from arbitrage_shield import (
+            build_2026_arbitrage_bridge_html,
+            generate_cloudflare_ivt_worker,
+        )
+
+        worker = generate_cloudflare_ivt_worker(
+            domain="https://myarbitragesite.com/test",
+            block_datacenter_asns=True,
+            require_utm_on_paid=True,
+        )
+        self.assertEqual(worker["domain"], "myarbitragesite.com")
+        self.assertIn("X-IVT-Shield", worker["worker_js"])
+        self.assertIn("BLOCKED_ASNS", worker["worker_js"])
+        self.assertIn("utm_source", worker["worker_js"])
+        self.assertIn('main = "worker.js"', worker["wrangler_toml"])
+        self.assertIn("compatibility_date", worker["wrangler_toml"])
+
+        bridge = build_2026_arbitrage_bridge_html(
+            site_id="site-02",
+            topic="Solar Battery Cost 2026",
+            vertical_label="Home Solar",
+            rsoc_terms=["t1", "t2", "t3", "t4", "t5", "t6_should_be_capped"],
+            adsense_pub_id="ca-pub-1234567890",
+        )
+        self.assertEqual(bridge["rsoc_blocks_per_page"], 1)
+        self.assertEqual(len(bridge["rsoc_terms_used"]), 5)
+        self.assertNotIn("t6_should_be_capped", bridge["rsoc_terms_used"])
+        out_path = Path(bridge["file_path"])
+        self.assertTrue(out_path.exists())
+        html = out_path.read_text(encoding="utf-8")
+        self.assertIn("min-height: 100px", html)
+        self.assertIn("ca-pub-1234567890", html)
+
 
 if __name__ == "__main__":
     unittest.main()
