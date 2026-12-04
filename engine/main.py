@@ -21,6 +21,7 @@ from media import (
 from memory import VectorMemory
 from miner import build_topic_cluster, crawl_sitemap_urls, mine_longtail_keywords, scrape_page_structure
 from models import PipelineResponse, TopicInput
+from niche_radar import SEED_CATEGORIES, discover_micro_niches, dominance_scan
 from pinterest_radar import (
     PINS_DIR,
     analyze_pinterest_niche_profitability,
@@ -33,6 +34,7 @@ from pruner import analyze_gsc_opportunities, refresh_existing_post
 from publisher import build_and_inject_in_article_images, notify_indexnow, publish_article
 from quality_gate import enhance_article_ux, evaluate_draft, inject_affiliate_links, inject_faq_schema
 from research import build_research_brief, fetch_super_trends, fetch_trend_topics
+from seo_optimizer import audit_article_seo, fetch_paa_questions
 from sites import get_site, load_sites
 import storage
 
@@ -542,6 +544,84 @@ async def api_pinterest_niche_analyzer(req: PinterestRadarRequest) -> dict:
     """Rank Pinterest trends by Commercial Intent, Seasonal Timing (45-day lookahead) & Visual Fit."""
     site = get_site(req.site_id)
     return await analyze_pinterest_niche_profitability(site, limit=req.limit)
+
+
+class NicheRadarRequest(BaseModel):
+    seed: str = "auto"
+    category_key: str = "home_organization"
+    limit: int = 5
+
+
+@app.get("/niche-radar/categories")
+def api_niche_radar_categories() -> dict:
+    """List supported high-RPM evergreen blogging categories for Micro-Niche Radar."""
+    return {
+        "categories": [
+            {"key": k, "label": v["label"], "rpm_tier": v["rpm_tier"], "monetization": v["monetization"]}
+            for k, v in SEED_CATEGORIES.items()
+        ]
+    }
+
+
+@app.post("/niche-radar/scan")
+async def api_niche_radar_scan(req: NicheRadarRequest) -> dict:
+    """Discover & score profitable blogging micro-niches from 8 live sources."""
+    return await discover_micro_niches(seed=req.seed, category_key=req.category_key, limit=req.limit)
+
+
+@app.get("/niche-radar/daily")
+def api_niche_radar_daily(limit: int = 10) -> dict:
+    """Return today's (or latest) saved rising micro-niches for instant Dashboard rendering."""
+    return storage.get_latest_daily_niches(limit=limit)
+
+
+@app.post("/niche-radar/dominance-scan")
+async def api_niche_radar_dominance_scan(limit_per_category: int = 2) -> dict:
+    """Scan all 5 evergreen categories concurrently and rank the Global Top Micro-Niches."""
+    return await dominance_scan(limit_per_category=limit_per_category)
+
+
+class SeoPaaRequest(BaseModel):
+    keyword: str
+    limit: int = 6
+
+
+@app.post("/seo/paa")
+async def api_seo_paa(req: SeoPaaRequest) -> dict:
+    """Mine real-time Google Autocomplete People-Also-Ask question queries."""
+    questions = await fetch_paa_questions(req.keyword, limit=req.limit)
+    return {"keyword": req.keyword, "questions": questions, "count": len(questions)}
+
+
+class SeoAuditRequest(BaseModel):
+    title: str
+    meta_description: str = ""
+    focus_keyword: str
+    html_content: str
+    site_domain: str = ""
+    faq_count: int = 3
+
+
+@app.post("/seo/audit")
+def api_seo_audit(req: SeoAuditRequest) -> dict:
+    """Run an On-Page Google SEO & E-E-A-T audit (0..100) on article HTML."""
+    from models import ArticleDraft
+    import re as _re
+
+    words = len(_re.sub(r"<[^>]+>", " ", req.html_content).split())
+    draft = ArticleDraft(
+        title=req.title,
+        slug="audit-preview",
+        meta_title=req.title[:60],
+        meta_description=req.meta_description,
+        focus_keyword=req.focus_keyword,
+        answer_first_summary="",
+        html_content=req.html_content,
+        faq_schema=[{"question": f"Q{i}", "answer": "A"} for i in range(req.faq_count)],
+        image_query=req.focus_keyword,
+        word_count=words,
+    )
+    return audit_article_seo(draft, site_domain=req.site_domain)
 
 
 @app.get("/media/pins/{site_id}/{filename}")

@@ -401,6 +401,80 @@ class BeastPlatformTests(unittest.TestCase):
                 self.assertEqual(token, "ya29.fresh-mock-token")
                 self.assertEqual(os.environ.get("BLOGGER_TOKEN_SITE_REF_TEST"), "ya29.fresh-mock-token")
 
+    def test_micro_niche_radar_and_scoring(self) -> None:
+        from niche_radar import score_micro_niche
+
+        res = score_micro_niche(
+            micro_niche="small pantry pull out drawer organization",
+            category_key="home_organization",
+            suggest_count=12,
+            pinterest_count=20,
+            amazon_count=10,
+            youtube_count=8,
+            hn_engagement=300,
+            wiki_hits=10,
+            starter_keywords=[
+                "best pull out pantry organizer for narrow cabinets",
+                "how to organize deep pantry shelves without baskets",
+                "small apartment pantry storage ideas 2026",
+                "affordable spice rack drawer insert guide",
+            ],
+        )
+        self.assertGreaterEqual(res["total_score"], 90.0)
+        self.assertEqual(res["estimated_rpm_tier"], "$10-$22")
+        self.assertEqual(res["pinterest_fit_score"], 25)
+        self.assertTrue(len(res["monetization_paths"]) >= 2)
+
+    def test_seo_audit_and_eeat_internal_links(self) -> None:
+        from models import InternalLinkSuggestion
+        from seo_optimizer import (
+            audit_article_seo,
+            inject_contextual_internal_links,
+            inject_eeat_and_related_box,
+        )
+
+        html = (
+            "<p>Morning sunlight routine improves circadian rhythm and sleep quality for better rest.</p>"
+            "<h2>How Morning Sunlight Routine Works</h2><p>Details on sunlight exposure benefits here.</p>"
+            "<h2>Step 2</h2><p>Hydration.</p><h2>Step 3</h2><p>Movement.</p>"
+            "<h2>Limitations</h2><p>Consult a doctor if needed.</p>"
+            "<table><tr><th>Step</th><th>Time</th></tr><tr><td>Light</td><td>10m</td></tr></table>"
+            '<p>Read <a href="https://nih.gov/study">NIH study</a>.</p>'
+        ) + (" word" * 1200)
+        links = [
+            InternalLinkSuggestion(
+                title="Better Sleep Guide",
+                url="https://example.com/sleep",
+                anchor_hint="sleep quality",
+                score=0.9,
+            )
+        ]
+        enriched = inject_contextual_internal_links(html, links, max_links=2)
+        self.assertIn('href="https://example.com/sleep"', enriched)
+        enriched = inject_eeat_and_related_box(enriched, "Daily Wellness & Routines", links)
+        self.assertIn("beast-related-guides", enriched)
+        self.assertIn("beast-eeat-box", enriched)
+
+        draft = ArticleDraft(
+            title="Morning Sunlight Routine: Complete 2026 Guide",
+            slug="morning-sunlight-routine",
+            meta_title="Morning Sunlight Routine Guide",
+            meta_description="Learn how a morning sunlight routine boosts sleep and focus with science-backed steps.",
+            focus_keyword="morning sunlight routine",
+            answer_first_summary="A 10-minute morning sunlight routine resets circadian rhythm.",
+            html_content=enriched,
+            faq_schema=[{"question": f"Q{i}", "answer": "A"} for i in range(4)],
+            image_query="morning sunlight",
+            word_count=1260,
+        )
+        audit = audit_article_seo(
+            draft,
+            site_domain="example.com",
+            semantic_entities=["circadian rhythm", "sunlight exposure benefits"],
+        )
+        self.assertEqual(audit["seo_score"], 100)
+        self.assertEqual(audit["grade"], "A+")
+
 
 if __name__ == "__main__":
     unittest.main()

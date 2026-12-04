@@ -129,6 +129,26 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS daily_niche_radar (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                scan_date TEXT NOT NULL,
+                rank_num INTEGER NOT NULL,
+                micro_niche TEXT NOT NULL,
+                category_key TEXT NOT NULL,
+                total_score REAL NOT NULL,
+                estimated_rpm_tier TEXT NOT NULL,
+                why_profitable TEXT NOT NULL DEFAULT '',
+                digital_product_idea TEXT NOT NULL DEFAULT '',
+                pinterest_boards_json TEXT NOT NULL DEFAULT '[]',
+                starter_keywords_json TEXT NOT NULL DEFAULT '[]',
+                affiliate_products_json TEXT NOT NULL DEFAULT '[]',
+                created_at TEXT NOT NULL,
+                UNIQUE(scan_date, micro_niche)
+            )
+            """
+        )
         conn.commit()
 
 
@@ -349,6 +369,143 @@ def pop_next_digital_product(site_id: str) -> dict | None:
         return dict(row)
 
 
+def has_today_niche_scan() -> bool:
+    """Return True if today's (UTC) rising micro-niche scan has already been stored."""
+    init_db()
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM daily_niche_radar WHERE scan_date = ?",
+            (today,),
+        ).fetchone()
+    return bool(row and row["cnt"] > 0)
+
+
+def save_daily_niches(niches: list[dict]) -> int:
+    """Store today's ranked rising micro-niches in SQLite for instant Dashboard display."""
+    import json
+
+    init_db()
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    now = _utc_now_iso()
+    saved = 0
+    with _connect() as conn:
+        conn.execute("DELETE FROM daily_niche_radar WHERE scan_date = ?", (today,))
+        for idx, item in enumerate(niches, start=1):
+            name = str(item.get("micro_niche", "")).strip()
+            if not name:
+                continue
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO daily_niche_radar (
+                    scan_date, rank_num, micro_niche, category_key, total_score,
+                    estimated_rpm_tier, why_profitable, digital_product_idea,
+                    pinterest_boards_json, starter_keywords_json, affiliate_products_json,
+                    created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    today,
+                    int(item.get("rank") or idx),
+                    name,
+                    str(item.get("category_key") or ""),
+                    float(item.get("total_score") or 0.0),
+                    str(item.get("estimated_rpm_tier") or ""),
+                    str(item.get("why_profitable") or ""),
+                    str(item.get("digital_product_idea") or ""),
+                    json.dumps(item.get("pinterest_boards") or [], ensure_ascii=False),
+                    json.dumps(item.get("starter_keywords") or [], ensure_ascii=False),
+                    json.dumps(item.get("affiliate_products") or [], ensure_ascii=False),
+                    now,
+                ),
+            )
+            saved += 1
+        conn.commit()
+    return saved
+
+
+def get_latest_daily_niches(limit: int = 10) -> dict:
+    """Return the most recent daily rising micro-niches batch for the Dashboard UI."""
+    import json
+
+    init_db()
+    with _connect() as conn:
+        date_row = conn.execute(
+            "SELECT scan_date FROM daily_niche_radar ORDER BY scan_date DESC LIMIT 1"
+        ).fetchone()
+        if not date_row:
+            return {"scan_date": None, "niches": []}
+        scan_date = date_row["scan_date"]
+        rows = conn.execute(
+            """
+            SELECT rank_num, micro_niche, category_key, total_score, estimated_rpm_tier,
+                   why_profitable, digital_product_idea, pinterest_boards_json,
+                   starter_keywords_json, affiliate_products_json, created_at
+            FROM daily_niche_radar
+            WHERE scan_date = ?
+            ORDER BY rank_num ASC
+            LIMIT ?
+            """,
+            (scan_date, limit),
+        ).fetchall()
+
+    niches = []
+    for r in rows:
+        niches.append(
+            {
+                "rank": r["rank_num"],
+                "micro_niche": r["micro_niche"],
+                "category_key": r["category_key"],
+                "total_score": r["total_score"],
+                "estimated_rpm_tier": r["estimated_rpm_tier"],
+                "why_profitable": r["why_profitable"],
+                "digital_product_idea": r["digital_product_idea"],
+                "pinterest_boards": json.loads(r["pinterest_boards_json"] or "[]"),
+                "starter_keywords": json.loads(r["starter_keywords_json"] or "[]"),
+                "affiliate_products": json.loads(r["affiliate_products_json"] or "[]"),
+                "created_at": r["created_at"],
+            }
+        )
+    return {"scan_date": scan_date, "niches": niches}
+
+
+def get_related_published_links(site_id: str, keyword: str, limit: int = 4) -> list[dict]:
+    """Return related published articles from SQLite for internal linking (no Qdrant needed)."""
+    import re
+
+    init_db()
+    kw_tokens = {
+        t for t in re.findall(r"[a-z0-9]{3,}", keyword.lower())
+        if t not in {"the", "and", "for", "with", "how", "best", "guide"}
+    }
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT title, post_url, keyword
+            FROM published_ledger
+            WHERE site_id = ? AND status = 'publish' AND post_url != ''
+            ORDER BY id DESC
+            LIMIT 30
+            """,
+            (site_id,),
+        ).fetchall()
+
+    scored: list[tuple[int, dict]] = []
+    for r in rows:
+        url = str(r["post_url"] or "").strip()
+        title = str(r["title"] or "").strip()
+        if not url or not title:
+            continue
+        row_tokens = set(re.findall(r"[a-z0-9]{3,}", f"{title} {r['keyword']}".lower()))
+        overlap = len(kw_tokens & row_tokens)
+        scored.append(
+            (overlap, {"title": title, "url": url, "anchor_hint": r["keyword"] or title, "score": float(overlap)})
+        )
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [item for _, item in scored[:limit]]
+
+
 def get_stale_articles(site_id: str, older_than_days: int = 60, limit: int = 10) -> list[dict]:
     """Find articles that have not been refreshed within older_than_days."""
     init_db()
@@ -453,6 +610,143 @@ def pop_next_digital_product(site_id: str) -> dict | None:
         )
         conn.commit()
         return dict(row)
+
+
+def has_today_niche_scan() -> bool:
+    """Return True if today's (UTC) rising micro-niche scan has already been stored."""
+    init_db()
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM daily_niche_radar WHERE scan_date = ?",
+            (today,),
+        ).fetchone()
+    return bool(row and row["cnt"] > 0)
+
+
+def save_daily_niches(niches: list[dict]) -> int:
+    """Store today's ranked rising micro-niches in SQLite for instant Dashboard display."""
+    import json
+
+    init_db()
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    now = _utc_now_iso()
+    saved = 0
+    with _connect() as conn:
+        conn.execute("DELETE FROM daily_niche_radar WHERE scan_date = ?", (today,))
+        for idx, item in enumerate(niches, start=1):
+            name = str(item.get("micro_niche", "")).strip()
+            if not name:
+                continue
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO daily_niche_radar (
+                    scan_date, rank_num, micro_niche, category_key, total_score,
+                    estimated_rpm_tier, why_profitable, digital_product_idea,
+                    pinterest_boards_json, starter_keywords_json, affiliate_products_json,
+                    created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    today,
+                    int(item.get("rank") or idx),
+                    name,
+                    str(item.get("category_key") or ""),
+                    float(item.get("total_score") or 0.0),
+                    str(item.get("estimated_rpm_tier") or ""),
+                    str(item.get("why_profitable") or ""),
+                    str(item.get("digital_product_idea") or ""),
+                    json.dumps(item.get("pinterest_boards") or [], ensure_ascii=False),
+                    json.dumps(item.get("starter_keywords") or [], ensure_ascii=False),
+                    json.dumps(item.get("affiliate_products") or [], ensure_ascii=False),
+                    now,
+                ),
+            )
+            saved += 1
+        conn.commit()
+    return saved
+
+
+def get_latest_daily_niches(limit: int = 10) -> dict:
+    """Return the most recent daily rising micro-niches batch for the Dashboard UI."""
+    import json
+
+    init_db()
+    with _connect() as conn:
+        date_row = conn.execute(
+            "SELECT scan_date FROM daily_niche_radar ORDER BY scan_date DESC LIMIT 1"
+        ).fetchone()
+        if not date_row:
+            return {"scan_date": None, "niches": []}
+        scan_date = date_row["scan_date"]
+        rows = conn.execute(
+            """
+            SELECT rank_num, micro_niche, category_key, total_score, estimated_rpm_tier,
+                   why_profitable, digital_product_idea, pinterest_boards_json,
+                   starter_keywords_json, affiliate_products_json, created_at
+            FROM daily_niche_radar
+            WHERE scan_date = ?
+            ORDER BY rank_num ASC
+            LIMIT ?
+            """,
+            (scan_date, limit),
+        ).fetchall()
+
+    niches = []
+    for r in rows:
+        niches.append(
+            {
+                "rank": r["rank_num"],
+                "micro_niche": r["micro_niche"],
+                "category_key": r["category_key"],
+                "total_score": r["total_score"],
+                "estimated_rpm_tier": r["estimated_rpm_tier"],
+                "why_profitable": r["why_profitable"],
+                "digital_product_idea": r["digital_product_idea"],
+                "pinterest_boards": json.loads(r["pinterest_boards_json"] or "[]"),
+                "starter_keywords": json.loads(r["starter_keywords_json"] or "[]"),
+                "affiliate_products": json.loads(r["affiliate_products_json"] or "[]"),
+                "created_at": r["created_at"],
+            }
+        )
+    return {"scan_date": scan_date, "niches": niches}
+
+
+def get_related_published_links(site_id: str, keyword: str, limit: int = 4) -> list[dict]:
+    """Return related published articles from SQLite for internal linking (no Qdrant needed)."""
+    import re
+
+    init_db()
+    kw_tokens = {
+        t for t in re.findall(r"[a-z0-9]{3,}", keyword.lower())
+        if t not in {"the", "and", "for", "with", "how", "best", "guide"}
+    }
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT title, post_url, keyword
+            FROM published_ledger
+            WHERE site_id = ? AND status = 'publish' AND post_url != ''
+            ORDER BY id DESC
+            LIMIT 30
+            """,
+            (site_id,),
+        ).fetchall()
+
+    scored: list[tuple[int, dict]] = []
+    for r in rows:
+        url = str(r["post_url"] or "").strip()
+        title = str(r["title"] or "").strip()
+        if not url or not title:
+            continue
+        row_tokens = set(re.findall(r"[a-z0-9]{3,}", f"{title} {r['keyword']}".lower()))
+        overlap = len(kw_tokens & row_tokens)
+        scored.append(
+            (overlap, {"title": title, "url": url, "anchor_hint": r["keyword"] or title, "score": float(overlap)})
+        )
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [item for _, item in scored[:limit]]
 
 
 def list_queue(site_id: str | None = None, limit: int = 30) -> list[dict]:
@@ -567,6 +861,143 @@ def pop_next_digital_product(site_id: str) -> dict | None:
         )
         conn.commit()
         return dict(row)
+
+
+def has_today_niche_scan() -> bool:
+    """Return True if today's (UTC) rising micro-niche scan has already been stored."""
+    init_db()
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM daily_niche_radar WHERE scan_date = ?",
+            (today,),
+        ).fetchone()
+    return bool(row and row["cnt"] > 0)
+
+
+def save_daily_niches(niches: list[dict]) -> int:
+    """Store today's ranked rising micro-niches in SQLite for instant Dashboard display."""
+    import json
+
+    init_db()
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    now = _utc_now_iso()
+    saved = 0
+    with _connect() as conn:
+        conn.execute("DELETE FROM daily_niche_radar WHERE scan_date = ?", (today,))
+        for idx, item in enumerate(niches, start=1):
+            name = str(item.get("micro_niche", "")).strip()
+            if not name:
+                continue
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO daily_niche_radar (
+                    scan_date, rank_num, micro_niche, category_key, total_score,
+                    estimated_rpm_tier, why_profitable, digital_product_idea,
+                    pinterest_boards_json, starter_keywords_json, affiliate_products_json,
+                    created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    today,
+                    int(item.get("rank") or idx),
+                    name,
+                    str(item.get("category_key") or ""),
+                    float(item.get("total_score") or 0.0),
+                    str(item.get("estimated_rpm_tier") or ""),
+                    str(item.get("why_profitable") or ""),
+                    str(item.get("digital_product_idea") or ""),
+                    json.dumps(item.get("pinterest_boards") or [], ensure_ascii=False),
+                    json.dumps(item.get("starter_keywords") or [], ensure_ascii=False),
+                    json.dumps(item.get("affiliate_products") or [], ensure_ascii=False),
+                    now,
+                ),
+            )
+            saved += 1
+        conn.commit()
+    return saved
+
+
+def get_latest_daily_niches(limit: int = 10) -> dict:
+    """Return the most recent daily rising micro-niches batch for the Dashboard UI."""
+    import json
+
+    init_db()
+    with _connect() as conn:
+        date_row = conn.execute(
+            "SELECT scan_date FROM daily_niche_radar ORDER BY scan_date DESC LIMIT 1"
+        ).fetchone()
+        if not date_row:
+            return {"scan_date": None, "niches": []}
+        scan_date = date_row["scan_date"]
+        rows = conn.execute(
+            """
+            SELECT rank_num, micro_niche, category_key, total_score, estimated_rpm_tier,
+                   why_profitable, digital_product_idea, pinterest_boards_json,
+                   starter_keywords_json, affiliate_products_json, created_at
+            FROM daily_niche_radar
+            WHERE scan_date = ?
+            ORDER BY rank_num ASC
+            LIMIT ?
+            """,
+            (scan_date, limit),
+        ).fetchall()
+
+    niches = []
+    for r in rows:
+        niches.append(
+            {
+                "rank": r["rank_num"],
+                "micro_niche": r["micro_niche"],
+                "category_key": r["category_key"],
+                "total_score": r["total_score"],
+                "estimated_rpm_tier": r["estimated_rpm_tier"],
+                "why_profitable": r["why_profitable"],
+                "digital_product_idea": r["digital_product_idea"],
+                "pinterest_boards": json.loads(r["pinterest_boards_json"] or "[]"),
+                "starter_keywords": json.loads(r["starter_keywords_json"] or "[]"),
+                "affiliate_products": json.loads(r["affiliate_products_json"] or "[]"),
+                "created_at": r["created_at"],
+            }
+        )
+    return {"scan_date": scan_date, "niches": niches}
+
+
+def get_related_published_links(site_id: str, keyword: str, limit: int = 4) -> list[dict]:
+    """Return related published articles from SQLite for internal linking (no Qdrant needed)."""
+    import re
+
+    init_db()
+    kw_tokens = {
+        t for t in re.findall(r"[a-z0-9]{3,}", keyword.lower())
+        if t not in {"the", "and", "for", "with", "how", "best", "guide"}
+    }
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT title, post_url, keyword
+            FROM published_ledger
+            WHERE site_id = ? AND status = 'publish' AND post_url != ''
+            ORDER BY id DESC
+            LIMIT 30
+            """,
+            (site_id,),
+        ).fetchall()
+
+    scored: list[tuple[int, dict]] = []
+    for r in rows:
+        url = str(r["post_url"] or "").strip()
+        title = str(r["title"] or "").strip()
+        if not url or not title:
+            continue
+        row_tokens = set(re.findall(r"[a-z0-9]{3,}", f"{title} {r['keyword']}".lower()))
+        overlap = len(kw_tokens & row_tokens)
+        scored.append(
+            (overlap, {"title": title, "url": url, "anchor_hint": r["keyword"] or title, "score": float(overlap)})
+        )
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [item for _, item in scored[:limit]]
 
 
 def _tokenize(text: str) -> set[str]:
@@ -761,6 +1192,143 @@ def pop_next_digital_product(site_id: str) -> dict | None:
         return dict(row)
 
 
+def has_today_niche_scan() -> bool:
+    """Return True if today's (UTC) rising micro-niche scan has already been stored."""
+    init_db()
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM daily_niche_radar WHERE scan_date = ?",
+            (today,),
+        ).fetchone()
+    return bool(row and row["cnt"] > 0)
+
+
+def save_daily_niches(niches: list[dict]) -> int:
+    """Store today's ranked rising micro-niches in SQLite for instant Dashboard display."""
+    import json
+
+    init_db()
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    now = _utc_now_iso()
+    saved = 0
+    with _connect() as conn:
+        conn.execute("DELETE FROM daily_niche_radar WHERE scan_date = ?", (today,))
+        for idx, item in enumerate(niches, start=1):
+            name = str(item.get("micro_niche", "")).strip()
+            if not name:
+                continue
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO daily_niche_radar (
+                    scan_date, rank_num, micro_niche, category_key, total_score,
+                    estimated_rpm_tier, why_profitable, digital_product_idea,
+                    pinterest_boards_json, starter_keywords_json, affiliate_products_json,
+                    created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    today,
+                    int(item.get("rank") or idx),
+                    name,
+                    str(item.get("category_key") or ""),
+                    float(item.get("total_score") or 0.0),
+                    str(item.get("estimated_rpm_tier") or ""),
+                    str(item.get("why_profitable") or ""),
+                    str(item.get("digital_product_idea") or ""),
+                    json.dumps(item.get("pinterest_boards") or [], ensure_ascii=False),
+                    json.dumps(item.get("starter_keywords") or [], ensure_ascii=False),
+                    json.dumps(item.get("affiliate_products") or [], ensure_ascii=False),
+                    now,
+                ),
+            )
+            saved += 1
+        conn.commit()
+    return saved
+
+
+def get_latest_daily_niches(limit: int = 10) -> dict:
+    """Return the most recent daily rising micro-niches batch for the Dashboard UI."""
+    import json
+
+    init_db()
+    with _connect() as conn:
+        date_row = conn.execute(
+            "SELECT scan_date FROM daily_niche_radar ORDER BY scan_date DESC LIMIT 1"
+        ).fetchone()
+        if not date_row:
+            return {"scan_date": None, "niches": []}
+        scan_date = date_row["scan_date"]
+        rows = conn.execute(
+            """
+            SELECT rank_num, micro_niche, category_key, total_score, estimated_rpm_tier,
+                   why_profitable, digital_product_idea, pinterest_boards_json,
+                   starter_keywords_json, affiliate_products_json, created_at
+            FROM daily_niche_radar
+            WHERE scan_date = ?
+            ORDER BY rank_num ASC
+            LIMIT ?
+            """,
+            (scan_date, limit),
+        ).fetchall()
+
+    niches = []
+    for r in rows:
+        niches.append(
+            {
+                "rank": r["rank_num"],
+                "micro_niche": r["micro_niche"],
+                "category_key": r["category_key"],
+                "total_score": r["total_score"],
+                "estimated_rpm_tier": r["estimated_rpm_tier"],
+                "why_profitable": r["why_profitable"],
+                "digital_product_idea": r["digital_product_idea"],
+                "pinterest_boards": json.loads(r["pinterest_boards_json"] or "[]"),
+                "starter_keywords": json.loads(r["starter_keywords_json"] or "[]"),
+                "affiliate_products": json.loads(r["affiliate_products_json"] or "[]"),
+                "created_at": r["created_at"],
+            }
+        )
+    return {"scan_date": scan_date, "niches": niches}
+
+
+def get_related_published_links(site_id: str, keyword: str, limit: int = 4) -> list[dict]:
+    """Return related published articles from SQLite for internal linking (no Qdrant needed)."""
+    import re
+
+    init_db()
+    kw_tokens = {
+        t for t in re.findall(r"[a-z0-9]{3,}", keyword.lower())
+        if t not in {"the", "and", "for", "with", "how", "best", "guide"}
+    }
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT title, post_url, keyword
+            FROM published_ledger
+            WHERE site_id = ? AND status = 'publish' AND post_url != ''
+            ORDER BY id DESC
+            LIMIT 30
+            """,
+            (site_id,),
+        ).fetchall()
+
+    scored: list[tuple[int, dict]] = []
+    for r in rows:
+        url = str(r["post_url"] or "").strip()
+        title = str(r["title"] or "").strip()
+        if not url or not title:
+            continue
+        row_tokens = set(re.findall(r"[a-z0-9]{3,}", f"{title} {r['keyword']}".lower()))
+        overlap = len(kw_tokens & row_tokens)
+        scored.append(
+            (overlap, {"title": title, "url": url, "anchor_hint": r["keyword"] or title, "score": float(overlap)})
+        )
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [item for _, item in scored[:limit]]
+
+
 def is_image_used(source_url: str = "", image_hash: str = "") -> bool:
     """Check if an image URL or content SHA256 hash has already been used."""
     init_db()
@@ -948,6 +1516,143 @@ def pop_next_digital_product(site_id: str) -> dict | None:
         return dict(row)
 
 
+def has_today_niche_scan() -> bool:
+    """Return True if today's (UTC) rising micro-niche scan has already been stored."""
+    init_db()
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM daily_niche_radar WHERE scan_date = ?",
+            (today,),
+        ).fetchone()
+    return bool(row and row["cnt"] > 0)
+
+
+def save_daily_niches(niches: list[dict]) -> int:
+    """Store today's ranked rising micro-niches in SQLite for instant Dashboard display."""
+    import json
+
+    init_db()
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    now = _utc_now_iso()
+    saved = 0
+    with _connect() as conn:
+        conn.execute("DELETE FROM daily_niche_radar WHERE scan_date = ?", (today,))
+        for idx, item in enumerate(niches, start=1):
+            name = str(item.get("micro_niche", "")).strip()
+            if not name:
+                continue
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO daily_niche_radar (
+                    scan_date, rank_num, micro_niche, category_key, total_score,
+                    estimated_rpm_tier, why_profitable, digital_product_idea,
+                    pinterest_boards_json, starter_keywords_json, affiliate_products_json,
+                    created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    today,
+                    int(item.get("rank") or idx),
+                    name,
+                    str(item.get("category_key") or ""),
+                    float(item.get("total_score") or 0.0),
+                    str(item.get("estimated_rpm_tier") or ""),
+                    str(item.get("why_profitable") or ""),
+                    str(item.get("digital_product_idea") or ""),
+                    json.dumps(item.get("pinterest_boards") or [], ensure_ascii=False),
+                    json.dumps(item.get("starter_keywords") or [], ensure_ascii=False),
+                    json.dumps(item.get("affiliate_products") or [], ensure_ascii=False),
+                    now,
+                ),
+            )
+            saved += 1
+        conn.commit()
+    return saved
+
+
+def get_latest_daily_niches(limit: int = 10) -> dict:
+    """Return the most recent daily rising micro-niches batch for the Dashboard UI."""
+    import json
+
+    init_db()
+    with _connect() as conn:
+        date_row = conn.execute(
+            "SELECT scan_date FROM daily_niche_radar ORDER BY scan_date DESC LIMIT 1"
+        ).fetchone()
+        if not date_row:
+            return {"scan_date": None, "niches": []}
+        scan_date = date_row["scan_date"]
+        rows = conn.execute(
+            """
+            SELECT rank_num, micro_niche, category_key, total_score, estimated_rpm_tier,
+                   why_profitable, digital_product_idea, pinterest_boards_json,
+                   starter_keywords_json, affiliate_products_json, created_at
+            FROM daily_niche_radar
+            WHERE scan_date = ?
+            ORDER BY rank_num ASC
+            LIMIT ?
+            """,
+            (scan_date, limit),
+        ).fetchall()
+
+    niches = []
+    for r in rows:
+        niches.append(
+            {
+                "rank": r["rank_num"],
+                "micro_niche": r["micro_niche"],
+                "category_key": r["category_key"],
+                "total_score": r["total_score"],
+                "estimated_rpm_tier": r["estimated_rpm_tier"],
+                "why_profitable": r["why_profitable"],
+                "digital_product_idea": r["digital_product_idea"],
+                "pinterest_boards": json.loads(r["pinterest_boards_json"] or "[]"),
+                "starter_keywords": json.loads(r["starter_keywords_json"] or "[]"),
+                "affiliate_products": json.loads(r["affiliate_products_json"] or "[]"),
+                "created_at": r["created_at"],
+            }
+        )
+    return {"scan_date": scan_date, "niches": niches}
+
+
+def get_related_published_links(site_id: str, keyword: str, limit: int = 4) -> list[dict]:
+    """Return related published articles from SQLite for internal linking (no Qdrant needed)."""
+    import re
+
+    init_db()
+    kw_tokens = {
+        t for t in re.findall(r"[a-z0-9]{3,}", keyword.lower())
+        if t not in {"the", "and", "for", "with", "how", "best", "guide"}
+    }
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT title, post_url, keyword
+            FROM published_ledger
+            WHERE site_id = ? AND status = 'publish' AND post_url != ''
+            ORDER BY id DESC
+            LIMIT 30
+            """,
+            (site_id,),
+        ).fetchall()
+
+    scored: list[tuple[int, dict]] = []
+    for r in rows:
+        url = str(r["post_url"] or "").strip()
+        title = str(r["title"] or "").strip()
+        if not url or not title:
+            continue
+        row_tokens = set(re.findall(r"[a-z0-9]{3,}", f"{title} {r['keyword']}".lower()))
+        overlap = len(kw_tokens & row_tokens)
+        scored.append(
+            (overlap, {"title": title, "url": url, "anchor_hint": r["keyword"] or title, "score": float(overlap)})
+        )
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [item for _, item in scored[:limit]]
+
+
 def add_digital_products(site_id: str, products: list[dict]) -> int:
     """Insert digital products into the site's catalog (ignoring duplicate product_url)."""
     init_db()
@@ -1034,3 +1739,140 @@ def pop_next_digital_product(site_id: str) -> dict | None:
         )
         conn.commit()
         return dict(row)
+
+
+def has_today_niche_scan() -> bool:
+    """Return True if today's (UTC) rising micro-niche scan has already been stored."""
+    init_db()
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM daily_niche_radar WHERE scan_date = ?",
+            (today,),
+        ).fetchone()
+    return bool(row and row["cnt"] > 0)
+
+
+def save_daily_niches(niches: list[dict]) -> int:
+    """Store today's ranked rising micro-niches in SQLite for instant Dashboard display."""
+    import json
+
+    init_db()
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    now = _utc_now_iso()
+    saved = 0
+    with _connect() as conn:
+        conn.execute("DELETE FROM daily_niche_radar WHERE scan_date = ?", (today,))
+        for idx, item in enumerate(niches, start=1):
+            name = str(item.get("micro_niche", "")).strip()
+            if not name:
+                continue
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO daily_niche_radar (
+                    scan_date, rank_num, micro_niche, category_key, total_score,
+                    estimated_rpm_tier, why_profitable, digital_product_idea,
+                    pinterest_boards_json, starter_keywords_json, affiliate_products_json,
+                    created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    today,
+                    int(item.get("rank") or idx),
+                    name,
+                    str(item.get("category_key") or ""),
+                    float(item.get("total_score") or 0.0),
+                    str(item.get("estimated_rpm_tier") or ""),
+                    str(item.get("why_profitable") or ""),
+                    str(item.get("digital_product_idea") or ""),
+                    json.dumps(item.get("pinterest_boards") or [], ensure_ascii=False),
+                    json.dumps(item.get("starter_keywords") or [], ensure_ascii=False),
+                    json.dumps(item.get("affiliate_products") or [], ensure_ascii=False),
+                    now,
+                ),
+            )
+            saved += 1
+        conn.commit()
+    return saved
+
+
+def get_latest_daily_niches(limit: int = 10) -> dict:
+    """Return the most recent daily rising micro-niches batch for the Dashboard UI."""
+    import json
+
+    init_db()
+    with _connect() as conn:
+        date_row = conn.execute(
+            "SELECT scan_date FROM daily_niche_radar ORDER BY scan_date DESC LIMIT 1"
+        ).fetchone()
+        if not date_row:
+            return {"scan_date": None, "niches": []}
+        scan_date = date_row["scan_date"]
+        rows = conn.execute(
+            """
+            SELECT rank_num, micro_niche, category_key, total_score, estimated_rpm_tier,
+                   why_profitable, digital_product_idea, pinterest_boards_json,
+                   starter_keywords_json, affiliate_products_json, created_at
+            FROM daily_niche_radar
+            WHERE scan_date = ?
+            ORDER BY rank_num ASC
+            LIMIT ?
+            """,
+            (scan_date, limit),
+        ).fetchall()
+
+    niches = []
+    for r in rows:
+        niches.append(
+            {
+                "rank": r["rank_num"],
+                "micro_niche": r["micro_niche"],
+                "category_key": r["category_key"],
+                "total_score": r["total_score"],
+                "estimated_rpm_tier": r["estimated_rpm_tier"],
+                "why_profitable": r["why_profitable"],
+                "digital_product_idea": r["digital_product_idea"],
+                "pinterest_boards": json.loads(r["pinterest_boards_json"] or "[]"),
+                "starter_keywords": json.loads(r["starter_keywords_json"] or "[]"),
+                "affiliate_products": json.loads(r["affiliate_products_json"] or "[]"),
+                "created_at": r["created_at"],
+            }
+        )
+    return {"scan_date": scan_date, "niches": niches}
+
+
+def get_related_published_links(site_id: str, keyword: str, limit: int = 4) -> list[dict]:
+    """Return related published articles from SQLite for internal linking (no Qdrant needed)."""
+    import re
+
+    init_db()
+    kw_tokens = {
+        t for t in re.findall(r"[a-z0-9]{3,}", keyword.lower())
+        if t not in {"the", "and", "for", "with", "how", "best", "guide"}
+    }
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT title, post_url, keyword
+            FROM published_ledger
+            WHERE site_id = ? AND status = 'publish' AND post_url != ''
+            ORDER BY id DESC
+            LIMIT 30
+            """,
+            (site_id,),
+        ).fetchall()
+
+    scored: list[tuple[int, dict]] = []
+    for r in rows:
+        url = str(r["post_url"] or "").strip()
+        title = str(r["title"] or "").strip()
+        if not url or not title:
+            continue
+        row_tokens = set(re.findall(r"[a-z0-9]{3,}", f"{title} {r['keyword']}".lower()))
+        overlap = len(kw_tokens & row_tokens)
+        scored.append(
+            (overlap, {"title": title, "url": url, "anchor_hint": r["keyword"] or title, "score": float(overlap)})
+        )
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [item for _, item in scored[:limit]]

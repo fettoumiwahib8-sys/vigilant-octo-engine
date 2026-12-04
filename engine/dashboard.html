@@ -42,7 +42,18 @@
     .pill-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .pill { background: var(--bg); border: 1px solid var(--border); padding: 6px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; }
     .pill:hover { border-color: var(--accent); }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+    .niche-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; margin-top: 14px; }
+    .niche-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .niche-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    @media (max-width: 768px) {
+      body { padding: 14px; }
+      h1 { font-size: 20px; }
+      .stats { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .form-row > * { width: 100%; }
+      .niche-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -79,6 +90,28 @@
       <div id="radarResults" style="margin-top:14px;"></div>
       <div id="minerResults" class="pill-list"></div>
       <pre id="outputBox">Ready. Click "Scan Super Radar" or "Mine Keywords" to test immediately (no LLM key needed for discovery).</pre>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h2>🔥 Daily Rising Micro-Niche Radar (8-Source Live)</h2>
+          <div class="sub" id="nicheRadarMeta">Auto-updates daily from Pinterest Ideas, Amazon, Google, YouTube, HN &amp; News.</div>
+        </div>
+        <button class="btn btn-purple" onclick="runDominanceScan()">Run Daily Dominance Scan</button>
+      </div>
+      <div class="form-row">
+        <select id="nicheCategorySelect">
+          <option value="home_organization">Smart Home Organization ($10-$22 RPM)</option>
+          <option value="tiny_offgrid_living">Tiny Homes &amp; Solar ($14-$28 RPM)</option>
+          <option value="solopreneur_ai_workflows">Solopreneur &amp; Notion AI ($18-$35+ RPM)</option>
+          <option value="longevity_meal_prep">Longevity &amp; Meal Prep ($8-$18 RPM)</option>
+          <option value="home_fitness_recovery">Home Fitness &amp; Recovery ($9-$19 RPM)</option>
+        </select>
+        <input id="nicheSeedInput" type="text" placeholder="Optional custom seed (e.g. indoor herb garden, rv solar) or leave empty" />
+        <button class="btn btn-green" onclick="runCustomNicheScan()">Scan Seed / Category</button>
+      </div>
+      <div id="dailyNicheGrid" class="niche-grid"></div>
     </div>
 
     <div class="card">
@@ -436,7 +469,79 @@
       out.textContent = JSON.stringify(await res.json(), null, 2);
       loadQueue();
     }
+    async function loadDailyNiches() {
+      const grid = document.getElementById('dailyNicheGrid');
+      const meta = document.getElementById('nicheRadarMeta');
+      try {
+        const res = await fetch('/niche-radar/daily?limit=10');
+        const data = await res.json();
+        const items = data.niches || [];
+        if (!items.length) {
+          grid.innerHTML = '<div class="sub">No daily scan saved yet. Click <b>Run Daily Dominance Scan</b> above!</div>';
+          return;
+        }
+        meta.textContent = `Latest Daily Scan: ${data.scan_date} · Showing ${items.length} rising micro-niches`;
+        renderNicheCards(items);
+      } catch (err) {
+        grid.innerHTML = `<div class="sub">Failed to load daily niches: ${err.message}</div>`;
+      }
+    }
+
+    function renderNicheCards(items) {
+      const grid = document.getElementById('dailyNicheGrid');
+      grid.innerHTML = '';
+      for (const n of items) {
+        const card = document.createElement('div');
+        card.className = 'niche-card';
+        const boardsHtml = (n.pinterest_boards || []).map(b => `<span class="badge off">${b}</span>`).join(' ');
+        const kwHtml = (n.starter_keywords || []).slice(0, 4).map(k => `<span class="pill" onclick="setKeyword('${k.replace(/'/g, "\\'")}')">${k}</span>`).join('');
+        card.innerHTML = `
+          <div class="niche-head">
+            <strong>#${n.rank} ${n.micro_niche}</strong>
+            <span class="badge on">${n.total_score}/100 · ${n.estimated_rpm_tier}</span>
+          </div>
+          <div class="sub" style="margin-top:0">${n.why_profitable || ''}</div>
+          <div style="font-size:12px; color:var(--amber);">💡 Digital Product: ${n.digital_product_idea || '-'}</div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">${boardsHtml}</div>
+          <div class="pill-list" style="margin-top:4px;">${kwHtml}</div>
+        `;
+        grid.appendChild(card);
+      }
+    }
+
+    async function runDominanceScan() {
+      const meta = document.getElementById('nicheRadarMeta');
+      meta.textContent = 'Scanning 8 live sources across all 5 categories... (~20s)';
+      try {
+        const res = await fetch('/niche-radar/dominance-scan?limit_per_category=1', { method: 'POST' });
+        const data = await res.json();
+        meta.textContent = `Live Scan Complete · Pinterest Ideas: ${data.total_signals?.pinterest_ideas_count || 0} · Amazon: ${data.total_signals?.amazon_buyer_count || 0}`;
+        renderNicheCards(data.top_micro_niches || []);
+      } catch (err) {
+        meta.textContent = 'Scan Error: ' + err.message;
+      }
+    }
+
+    async function runCustomNicheScan() {
+      const meta = document.getElementById('nicheRadarMeta');
+      const category_key = document.getElementById('nicheCategorySelect').value;
+      const seed = document.getElementById('nicheSeedInput').value.trim() || 'auto';
+      meta.textContent = `Scanning "${seed}" (${category_key})...`;
+      try {
+        const res = await fetch('/niche-radar/scan', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ seed, category_key, limit: 4 })
+        });
+        const data = await res.json();
+        meta.textContent = `Custom Scan: ${data.seed} · Pinterest Ideas: ${data.signals?.pinterest_ideas_count || 0} · Amazon: ${data.signals?.amazon_buyer_count || 0}`;
+        renderNicheCards(data.micro_niches || []);
+      } catch (err) {
+        meta.textContent = 'Custom Scan Error: ' + err.message;
+      }
+    }
+
     loadDashboard();
+    loadDailyNiches();
   </script>
 </body>
 </html>

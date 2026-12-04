@@ -10,7 +10,7 @@ from config import settings
 from digital_products import publish_digital_product_pin
 from media import fetch_and_optimize_webp
 from memory import VectorMemory
-from models import TopicInput
+from models import InternalLinkSuggestion, TopicInput
 from pinterest_radar import (
     analyze_winning_pins,
     publish_pin_to_pinterest,
@@ -19,6 +19,13 @@ from pinterest_radar import (
 from publisher import build_and_inject_in_article_images, notify_indexnow, publish_article
 from quality_gate import enhance_article_ux, evaluate_draft, inject_affiliate_links, inject_faq_schema
 from research import build_research_brief
+from seo_optimizer import (
+    audit_article_seo,
+    fetch_paa_questions,
+    fetch_semantic_entities,
+    inject_contextual_internal_links,
+    inject_eeat_and_related_box,
+)
 from sites import load_sites
 import storage
 
@@ -93,6 +100,11 @@ async def run_site_cycle(site, memory: VectorMemory) -> dict:
         is_dup, _, internal_links = await memory.check_duplicate_and_get_links(
             keyword, collection_name=site.qdrant_collection, site_id=site.site_id
         )
+        if not internal_links:
+            internal_links = [
+                InternalLinkSuggestion(**lnk)
+                for lnk in storage.get_related_published_links(site.site_id, keyword, limit=4)
+            ]
         if is_dup:
             if queue_id:
                 storage.update_queue_status(queue_id, "skipped_duplicate")
@@ -106,13 +118,26 @@ async def run_site_cycle(site, memory: VectorMemory) -> dict:
             content_type="trend" if content_type == "trend" else "evergreen",
         )
         brief = await build_research_brief(keyword)
+        paa_questions, semantic_entities = await asyncio.gather(
+            fetch_paa_questions(keyword, limit=5),
+            fetch_semantic_entities(keyword, limit=10),
+        )
+        if paa_questions:
+            brief.faq_questions = list(dict.fromkeys([*paa_questions, *(brief.faq_questions or [])]))[:6]
+        if semantic_entities:
+            brief.content_gaps = list(
+                dict.fromkeys([f"Cover semantic subtopic: {e}" for e in semantic_entities[:4]] + (brief.content_gaps or []))
+            )
         draft = await run_writer_pipeline(topic, brief, internal_links, site)
         quality = evaluate_draft(draft)
+        seo_pre = audit_article_seo(draft, site_domain=site.domain, semantic_entities=semantic_entities)
         for _ in range(2):
-            if quality.passed:
+            if quality.passed and seo_pre["seo_score"] >= 85:
                 break
-            draft = await fix_article_draft(draft, quality.issues, site)
+            combined_issues = list(dict.fromkeys([*quality.issues, *seo_pre["recommendations"][:4]]))
+            draft = await fix_article_draft(draft, combined_issues, site)
             quality = evaluate_draft(draft)
+            seo_pre = audit_article_seo(draft, site_domain=site.domain, semantic_entities=semantic_entities)
 
         if not quality.passed:
             if queue_id:
@@ -128,8 +153,11 @@ async def run_site_cycle(site, memory: VectorMemory) -> dict:
         html = inject_faq_schema(draft, site.domain, category=category)
         if site.affiliate_rules:
             html = inject_affiliate_links(html, site.affiliate_rules)
+        html = inject_contextual_internal_links(html, internal_links, max_links=2)
         html = enhance_article_ux(html, draft.answer_first_summary)
+        html = inject_eeat_and_related_box(html, site.niche_name, internal_links)
         html = await build_and_inject_in_article_images(site, html, draft.slug)
+        seo_audit = audit_article_seo(draft, site_domain=site.domain, semantic_entities=semantic_entities)
         image_data = await fetch_and_optimize_webp(draft.image_query)
         status = site.default_publish_status
         post_id, post_url = await publish_article(
@@ -154,7 +182,7 @@ async def run_site_cycle(site, memory: VectorMemory) -> dict:
             await notify_indexnow(site, post_url)
         if queue_id:
             storage.update_queue_status(queue_id, "done")
-        report["article"] = {"status": status, "post_url": post_url}
+        report["article"] = {"status": status, "post_url": post_url, "seo_score": seo_audit["seo_score"]}
 
         # 3. Publish matching 1000x1500 Pin to site's Pinterest board
         bullets = [
@@ -213,6 +241,13 @@ async def maybe_recycle_weekly_winner(site) -> dict | None:
 
 async def main() -> None:
     storage.init_db()
+    if not storage.has_today_niche_scan():
+        try:
+            from niche_radar import dominance_scan
+
+            await dominance_scan(limit_per_category=1)
+        except Exception:
+            pass
     memory = VectorMemory()
     enabled_sites = [s for s in load_sites() if s.enabled]
     results = []
