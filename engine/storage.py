@@ -149,6 +149,22 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS arbitrage_campaigns (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id TEXT NOT NULL,
+                vertical_key TEXT NOT NULL,
+                topic TEXT NOT NULL,
+                traffic_source TEXT NOT NULL,
+                mode TEXT NOT NULL,
+                ad_spend_usd REAL NOT NULL,
+                projected_roas_pct REAL NOT NULL,
+                tagged_url TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
         conn.commit()
 
 
@@ -523,6 +539,58 @@ def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def save_arbitrage_campaign(
+    site_id: str,
+    vertical_key: str,
+    topic: str,
+    traffic_source: str,
+    mode: str,
+    ad_spend_usd: float,
+    projected_roas_pct: float,
+    tagged_url: str,
+) -> None:
+    """Record a 2026 AdSense / RSOC Arbitrage campaign in SQLite."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO arbitrage_campaigns (
+                site_id, vertical_key, topic, traffic_source, mode,
+                ad_spend_usd, projected_roas_pct, tagged_url, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id,
+                vertical_key,
+                topic,
+                traffic_source,
+                mode,
+                ad_spend_usd,
+                projected_roas_pct,
+                tagged_url,
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def list_arbitrage_campaigns(limit: int = 20) -> list[dict]:
+    """List recent AdSense / RSOC Arbitrage campaigns."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, site_id, vertical_key, topic, traffic_source, mode,
+                   ad_spend_usd, projected_roas_pct, tagged_url, created_at
+            FROM arbitrage_campaigns
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def get_stale_articles(site_id: str, older_than_days: int = 60, limit: int = 10) -> list[dict]:
     """Find articles that have not been refreshed within older_than_days."""
     init_db()
@@ -779,6 +847,58 @@ def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
             LIMIT ?
             """,
             (site_id, limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def save_arbitrage_campaign(
+    site_id: str,
+    vertical_key: str,
+    topic: str,
+    traffic_source: str,
+    mode: str,
+    ad_spend_usd: float,
+    projected_roas_pct: float,
+    tagged_url: str,
+) -> None:
+    """Record a 2026 AdSense / RSOC Arbitrage campaign in SQLite."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO arbitrage_campaigns (
+                site_id, vertical_key, topic, traffic_source, mode,
+                ad_spend_usd, projected_roas_pct, tagged_url, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id,
+                vertical_key,
+                topic,
+                traffic_source,
+                mode,
+                ad_spend_usd,
+                projected_roas_pct,
+                tagged_url,
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def list_arbitrage_campaigns(limit: int = 20) -> list[dict]:
+    """List recent AdSense / RSOC Arbitrage campaigns."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, site_id, vertical_key, topic, traffic_source, mode,
+                   ad_spend_usd, projected_roas_pct, tagged_url, created_at
+            FROM arbitrage_campaigns
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
         ).fetchall()
     return [dict(r) for r in rows]
 
@@ -1047,6 +1167,58 @@ def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
             LIMIT ?
             """,
             (site_id, limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def save_arbitrage_campaign(
+    site_id: str,
+    vertical_key: str,
+    topic: str,
+    traffic_source: str,
+    mode: str,
+    ad_spend_usd: float,
+    projected_roas_pct: float,
+    tagged_url: str,
+) -> None:
+    """Record a 2026 AdSense / RSOC Arbitrage campaign in SQLite."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO arbitrage_campaigns (
+                site_id, vertical_key, topic, traffic_source, mode,
+                ad_spend_usd, projected_roas_pct, tagged_url, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id,
+                vertical_key,
+                topic,
+                traffic_source,
+                mode,
+                ad_spend_usd,
+                projected_roas_pct,
+                tagged_url,
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def list_arbitrage_campaigns(limit: int = 20) -> list[dict]:
+    """List recent AdSense / RSOC Arbitrage campaigns."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, site_id, vertical_key, topic, traffic_source, mode,
+                   ad_spend_usd, projected_roas_pct, tagged_url, created_at
+            FROM arbitrage_campaigns
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
         ).fetchall()
     return [dict(r) for r in rows]
 
@@ -1397,6 +1569,58 @@ def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def save_arbitrage_campaign(
+    site_id: str,
+    vertical_key: str,
+    topic: str,
+    traffic_source: str,
+    mode: str,
+    ad_spend_usd: float,
+    projected_roas_pct: float,
+    tagged_url: str,
+) -> None:
+    """Record a 2026 AdSense / RSOC Arbitrage campaign in SQLite."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO arbitrage_campaigns (
+                site_id, vertical_key, topic, traffic_source, mode,
+                ad_spend_usd, projected_roas_pct, tagged_url, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id,
+                vertical_key,
+                topic,
+                traffic_source,
+                mode,
+                ad_spend_usd,
+                projected_roas_pct,
+                tagged_url,
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def list_arbitrage_campaigns(limit: int = 20) -> list[dict]:
+    """List recent AdSense / RSOC Arbitrage campaigns."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, site_id, vertical_key, topic, traffic_source, mode,
+                   ad_spend_usd, projected_roas_pct, tagged_url, created_at
+            FROM arbitrage_campaigns
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def is_image_used(source_url: str = "", image_hash: str = "") -> bool:
     """Check if an image URL or content SHA256 hash has already been used."""
     init_db()
@@ -1738,6 +1962,58 @@ def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def save_arbitrage_campaign(
+    site_id: str,
+    vertical_key: str,
+    topic: str,
+    traffic_source: str,
+    mode: str,
+    ad_spend_usd: float,
+    projected_roas_pct: float,
+    tagged_url: str,
+) -> None:
+    """Record a 2026 AdSense / RSOC Arbitrage campaign in SQLite."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO arbitrage_campaigns (
+                site_id, vertical_key, topic, traffic_source, mode,
+                ad_spend_usd, projected_roas_pct, tagged_url, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id,
+                vertical_key,
+                topic,
+                traffic_source,
+                mode,
+                ad_spend_usd,
+                projected_roas_pct,
+                tagged_url,
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def list_arbitrage_campaigns(limit: int = 20) -> list[dict]:
+    """List recent AdSense / RSOC Arbitrage campaigns."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, site_id, vertical_key, topic, traffic_source, mode,
+                   ad_spend_usd, projected_roas_pct, tagged_url, created_at
+            FROM arbitrage_campaigns
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def add_digital_products(site_id: str, products: list[dict]) -> int:
     """Insert digital products into the site's catalog (ignoring duplicate product_url)."""
     init_db()
@@ -1976,5 +2252,57 @@ def get_published_articles(site_id: str, limit: int = 10) -> list[dict]:
             LIMIT ?
             """,
             (site_id, limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def save_arbitrage_campaign(
+    site_id: str,
+    vertical_key: str,
+    topic: str,
+    traffic_source: str,
+    mode: str,
+    ad_spend_usd: float,
+    projected_roas_pct: float,
+    tagged_url: str,
+) -> None:
+    """Record a 2026 AdSense / RSOC Arbitrage campaign in SQLite."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO arbitrage_campaigns (
+                site_id, vertical_key, topic, traffic_source, mode,
+                ad_spend_usd, projected_roas_pct, tagged_url, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id,
+                vertical_key,
+                topic,
+                traffic_source,
+                mode,
+                ad_spend_usd,
+                projected_roas_pct,
+                tagged_url,
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def list_arbitrage_campaigns(limit: int = 20) -> list[dict]:
+    """List recent AdSense / RSOC Arbitrage campaigns."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, site_id, vertical_key, topic, traffic_source, mode,
+                   ad_spend_usd, projected_roas_pct, tagged_url, created_at
+            FROM arbitrage_campaigns
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
         ).fetchall()
     return [dict(r) for r in rows]

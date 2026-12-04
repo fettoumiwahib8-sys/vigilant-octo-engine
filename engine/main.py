@@ -7,6 +7,12 @@ from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 
 from agents import fix_article_draft, run_writer_pipeline
+from arbitrage import (
+    ARBITRAGE_VERTICALS,
+    build_arbitrage_campaign_pack,
+    calculate_arbitrage_economics,
+    evaluate_arbitrage_compliance,
+)
 from competitor_spy import scan_easy_win_opportunity, spy_on_niche_competitors
 from config import settings
 from digital_products import (
@@ -824,3 +830,87 @@ def api_export_digital_products_csv(site_id: str, request: Request) -> Response:
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{site.site_id}-pinterest-bulk.csv"'},
     )
+
+
+# ---------------------------------------------------------------------------
+# Section 3: 2026 AdSense & RSOC Traffic Arbitrage Command Center
+# ---------------------------------------------------------------------------
+
+
+class ArbitrageCalculateRequest(BaseModel):
+    ad_spend_usd: float = 100.0
+    paid_cpc_usd: float = 0.08
+    mode: str = "display"  # "display" or "rsoc"
+    estimated_rpm_usd: float = 18.0
+    pages_per_session: float = 1.6
+    rsoc_ctr_pct: float = 12.0
+    rsoc_rpc_usd: float = 0.45
+
+
+class ArbitrageComplianceRequest(BaseModel):
+    ad_headline: str
+    landing_url: str
+    pages_per_session: float = 1.6
+    rsoc_terms_count: int = 4
+    rsoc_blocks_per_page: int = 1
+
+
+class ArbitrageCampaignPackRequest(BaseModel):
+    site_id: str
+    vertical_key: str = "home_solar_improvement"
+    topic: str
+    landing_url: str
+    traffic_source: str = "facebook"
+    mode: str = "display"
+
+
+@app.get("/arbitrage/verticals")
+def api_arbitrage_verticals() -> dict:
+    """List high-RPM 2026 arbitrage verticals with safe CPC/RPM/RSOC benchmarks."""
+    return {"verticals": ARBITRAGE_VERTICALS}
+
+
+@app.post("/arbitrage/calculate")
+def api_arbitrage_calculate(req: ArbitrageCalculateRequest) -> dict:
+    """Compute Display AdSense or RSOC ROAS, break-even CPC, and safety verdict."""
+    return calculate_arbitrage_economics(
+        ad_spend_usd=req.ad_spend_usd,
+        paid_cpc_usd=req.paid_cpc_usd,
+        mode=req.mode,
+        estimated_rpm_usd=req.estimated_rpm_usd,
+        pages_per_session=req.pages_per_session,
+        rsoc_ctr_pct=req.rsoc_ctr_pct,
+        rsoc_rpc_usd=req.rsoc_rpc_usd,
+    )
+
+
+@app.post("/arbitrage/compliance-check")
+def api_arbitrage_compliance(req: ArbitrageComplianceRequest) -> dict:
+    """Audit an arbitrage ad + landing page against 2026 Google MFA/IVT & RSOC rules."""
+    return evaluate_arbitrage_compliance(
+        ad_headline=req.ad_headline,
+        landing_url=req.landing_url,
+        pages_per_session=req.pages_per_session,
+        rsoc_terms_count=req.rsoc_terms_count,
+        rsoc_blocks_per_page=req.rsoc_blocks_per_page,
+    )
+
+
+@app.post("/arbitrage/campaign-pack")
+def api_arbitrage_campaign_pack(req: ArbitrageCampaignPackRequest) -> dict:
+    """Generate 3 soft-angle compliant creatives with UTM isolation and save campaign."""
+    get_site(req.site_id)
+    return build_arbitrage_campaign_pack(
+        site_id=req.site_id,
+        vertical_key=req.vertical_key,
+        topic=req.topic,
+        landing_url=req.landing_url,
+        traffic_source=req.traffic_source,
+        mode=req.mode,
+    )
+
+
+@app.get("/arbitrage/campaigns")
+def api_arbitrage_campaigns(limit: int = 20) -> list[dict]:
+    """List saved arbitrage campaigns from SQLite."""
+    return storage.list_arbitrage_campaigns(limit=limit)

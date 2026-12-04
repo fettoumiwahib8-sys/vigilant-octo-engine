@@ -547,6 +547,65 @@ class BeastPlatformTests(unittest.TestCase):
         self.assertEqual(res["forum_ugc_hits"], 2)
         self.assertIn("Easy Win", res["difficulty_label"])
 
+    def test_arbitrage_economics_and_2026_compliance(self) -> None:
+        from arbitrage import (
+            build_arbitrage_campaign_pack,
+            calculate_arbitrage_economics,
+            evaluate_arbitrage_compliance,
+        )
+        import storage
+
+        storage.init_db()
+
+        display_econ = calculate_arbitrage_economics(
+            ad_spend_usd=100.0,
+            paid_cpc_usd=0.02,
+            mode="display",
+            estimated_rpm_usd=25.0,
+            pages_per_session=1.6,
+        )
+        self.assertEqual(display_econ["visitors_bought"], 5000)
+        self.assertEqual(display_econ["total_pageviews"], 8000)
+        self.assertEqual(display_econ["gross_revenue_usd"], 200.0)
+        self.assertEqual(display_econ["roas_pct"], 200.0)
+        self.assertIn("SAFE TO SCALE", display_econ["verdict"])
+
+        rsoc_econ = calculate_arbitrage_economics(
+            ad_spend_usd=100.0,
+            paid_cpc_usd=0.05,
+            mode="rsoc",
+            rsoc_ctr_pct=20.0,
+            rsoc_rpc_usd=0.50,
+        )
+        self.assertEqual(rsoc_econ["visitors_bought"], 2000)
+        self.assertEqual(rsoc_econ["gross_revenue_usd"], 200.0)
+        self.assertEqual(rsoc_econ["roas_pct"], 200.0)
+
+        bad_comp = evaluate_arbitrage_compliance(
+            ad_headline="Get Approved Instantly for Solar",
+            landing_url="http://example.com/solar",
+            pages_per_session=3.2,
+            rsoc_terms_count=6,
+            rsoc_blocks_per_page=2,
+        )
+        self.assertFalse(bad_comp["compliant"])
+        self.assertGreaterEqual(len(bad_comp["issues"]), 5)
+
+        pack = build_arbitrage_campaign_pack(
+            site_id="site-02",
+            vertical_key="home_solar_improvement",
+            topic="Battery-Free Direct Solar Kit",
+            landing_url="https://example.com/solar-kit",
+            traffic_source="facebook",
+            mode="rsoc",
+        )
+        self.assertEqual(len(pack["creatives"]), 3)
+        self.assertTrue(pack["compliance"]["compliant"])
+        self.assertIn("utm_source=facebook", pack["creatives"][0]["tagged_url"])
+
+        saved = storage.list_arbitrage_campaigns(limit=5)
+        self.assertTrue(any(c["topic"] == "Battery-Free Direct Solar Kit" for c in saved))
+
 
 if __name__ == "__main__":
     unittest.main()
