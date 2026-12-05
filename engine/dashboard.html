@@ -208,6 +208,12 @@
       <span class="nav-badge">2026</span>
     </button>
 
+    <div class="nav-label">Deep Tech &amp; Protection</div>
+    <button class="nav-item" data-page="bot-geo-shield" onclick="switchPage('bot-geo-shield')">
+      <span>🛡️</span><span>Geo Yield &amp; Bot Shield</span>
+      <span class="nav-badge">Pro</span>
+    </button>
+
     <div class="sidebar-footer">
       <div>Active Site Context:</div>
       <select id="siteSelect" onchange="loadQueue()" style="width:100%;"></select>
@@ -487,6 +493,66 @@
           <pre id="dissectorBox">Paste a competitor URL or ad copy above and click "Dissect Funnel & Rewrite 3 Angles".</pre>
         </div>
       </section>
+
+      <!-- PAGE 6: DEDICATED GEO YIELD & BOT SHIELD -->
+      <section class="page-view" id="page-bot-geo-shield">
+        <div class="card">
+          <h2>1. Smart Geo &amp; Max Safe Bid Radar (Adsterra / Monetag)</h2>
+          <div class="sub">Rank countries by paid CPC vs. Adsterra/Monetag eCPM spread, best device, UTC peak hours &amp; max safe bid for your budget.</div>
+          <div class="form-row">
+            <input id="geoBudget" type="number" value="50" step="10" placeholder="Budget ($)" style="max-width:130px;" title="Test Budget ($)" />
+            <select id="geoNetwork" style="max-width:180px;">
+              <option value="monetag">Monetag (Vignette / SmartLink)</option>
+              <option value="adsterra">Adsterra (Social Bar / Native)</option>
+            </select>
+            <select id="geoTrafficType" style="max-width:180px;">
+              <option value="in_page_push">In-Page Push</option>
+              <option value="push">Push Notifications</option>
+              <option value="popunder">Popunder</option>
+            </select>
+            <button class="btn btn-green" onclick="runGeoYieldRadar()">Scan Best Geos &amp; Max Safe Bid</button>
+          </div>
+          <div id="geoRadarTable" style="margin-top:12px;"></div>
+          <pre id="geoRadarBox">Select your budget, ad network, and traffic type above to rank the safest high-yield countries.</pre>
+        </div>
+
+        <div class="card">
+          <h2>2. 3-Layer Bot-Trap &amp; Protected Utility/Quiz Builder (&lt;0.5s)</h2>
+          <div class="sub">Generates ultra-fast static HTML pages with Honeypot + webdriver/behavior verification. Ad tags ONLY load after human verification (bots never trigger impressions).</div>
+          <div class="form-row">
+            <input id="pbTitle" type="text" placeholder="Tool / Quiz Title (e.g. 2026 Solar &amp; Utility Savings Estimator)" />
+            <select id="pbTemplate" style="max-width:160px;">
+              <option value="utility">Utility Calculator</option>
+              <option value="quiz">3-Step Micro-Quiz</option>
+            </select>
+            <select id="pbNetwork" style="max-width:160px;">
+              <option value="monetag">Monetag</option>
+              <option value="adsterra">Adsterra</option>
+            </select>
+          </div>
+          <div class="form-row" style="margin-top:8px;">
+            <input id="pbAdScript" type="text" placeholder="Optional Adsterra/Monetag Script URL (https://...)" />
+            <input id="pbDirectLink" type="text" placeholder="Optional Direct Link / SmartLink URL (https://...)" />
+          </div>
+          <div class="form-row" style="margin-top:10px;">
+            <button class="btn btn-purple" onclick="runProtectedBridge()">Build Protected Page (&lt;0.5s)</button>
+            <button class="btn btn-ghost" onclick="getBotTrapSnippet()">Get Standalone Bot-Trap JS</button>
+            <span id="pbPreviewLink"></span>
+          </div>
+          <pre id="pbBox">Click "Build Protected Page" to generate a Bot-Trap protected HTML page, or "Get Standalone Bot-Trap JS" to copy the 3-Layer Ad-Gating script.</pre>
+        </div>
+
+        <div class="card">
+          <h2>3. Live Bot Telemetry &amp; Zone ID Blacklist / Whitelist Engine</h2>
+          <div class="sub">Combines live SQLite bot-trap detections per <code>{zoneid}</code> with spend &amp; revenue rows to output ready-to-paste Blacklist &amp; Whitelist CSVs.</div>
+          <div class="form-row">
+            <input id="zoneCsvInput" type="text" placeholder="Optional rows: zoneid,clicks,spend,revenue (e.g. 1012,400,2.50,0.40 | 1045,550,3.20,5.10)" />
+            <button class="btn btn-amber" onclick="runZoneIdAnalyzer()">Analyze Zone IDs (Blacklist / Whitelist)</button>
+            <button class="btn btn-green" onclick="loadLiveBotTelemetry()">Load Live Bot Telemetry (SQLite)</button>
+          </div>
+          <pre id="zoneAnalyzerBox">Click "Load Live Bot Telemetry" to inspect captured bot rates per zone_id, or run "Analyze Zone IDs" (includes demo data if input is empty).</pre>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -511,6 +577,10 @@
       'arbitrage-pro': {
         title: 'Arbitrage & Whale Radars',
         sub: '2026 AdSense & RSOC Economics, MFA/IVT Audit, Whale Spy & Kill-Switch'
+      },
+      'bot-geo-shield': {
+        title: 'Geo Yield & Bot Shield',
+        sub: 'Dedicated Deep-Tech Protection: Geo Bid Radar, 3-Layer Bot-Trap & ZoneID Blacklist Engine'
       }
     };
 
@@ -1241,6 +1311,128 @@
         box.textContent = JSON.stringify(await res.json(), null, 2);
       } catch (err) {
         box.textContent = 'Funnel Dissector Error: ' + err.message;
+      }
+    }
+
+    async function runGeoYieldRadar() {
+      const box = document.getElementById('geoRadarBox');
+      const tbl = document.getElementById('geoRadarTable');
+      const budget_usd = parseFloat(document.getElementById('geoBudget').value || '50');
+      const network = document.getElementById('geoNetwork').value;
+      const traffic_type = document.getElementById('geoTrafficType').value;
+      box.textContent = 'Scanning Tier-1/Tier-2 Geo CPC-vs-eCPM matrix...';
+      tbl.innerHTML = '';
+      try {
+        const res = await fetch('/bot-shield/geo-radar', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ budget_usd, network, traffic_type, limit: 8 })
+        });
+        const data = await res.json();
+        const recs = data.recommendations || [];
+        if (recs.length) {
+          let html = '<div class="table-wrap"><table><thead><tr><th>Geo</th><th>Country</th><th>Est CPC</th><th>Est eCPM</th><th>Max Safe Bid</th><th>Est ROAS</th><th>Best Device / Hours</th></tr></thead><tbody>';
+          for (const g of recs) {
+            const cls = g.projected_roas_pct >= 135 ? 'on' : (g.projected_roas_pct >= 105 ? 'warn' : 'err');
+            html += `<tr>
+              <td><strong>${g.geo}</strong></td>
+              <td>${g.country} <span class="badge off">${g.competition}</span></td>
+              <td>$${g.est_paid_cpc_usd}</td>
+              <td>$${g.est_network_ecpm_usd}</td>
+              <td><strong>$${g.max_safe_bid_usd}</strong></td>
+              <td><span class="badge ${cls}">${g.projected_roas_pct}%</span></td>
+              <td style="font-size:12px; color:var(--muted);">${g.best_device} · ${g.best_hours_utc} UTC</td>
+            </tr>`;
+          }
+          html += '</tbody></table></div>';
+          tbl.innerHTML = html;
+        }
+        box.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        box.textContent = 'Geo Radar Error: ' + err.message;
+      }
+    }
+
+    async function runProtectedBridge() {
+      const box = document.getElementById('pbBox');
+      const linkSlot = document.getElementById('pbPreviewLink');
+      const site_id = document.getElementById('siteSelect').value;
+      const title = document.getElementById('pbTitle').value.trim() || '2026 Quick Solar & Utility Savings Estimator';
+      const template_type = document.getElementById('pbTemplate').value;
+      const ad_network = document.getElementById('pbNetwork').value;
+      const ad_script_url = document.getElementById('pbAdScript').value.trim();
+      const direct_link_url = document.getElementById('pbDirectLink').value.trim();
+      box.textContent = 'Building 3-Layer Bot-Trap protected page...';
+      linkSlot.innerHTML = '';
+      try {
+        const res = await fetch('/bot-shield/bridge/generate', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ site_id, title, template_type, ad_network, ad_script_url, direct_link_url })
+        });
+        const data = await res.json();
+        box.textContent = JSON.stringify(data, null, 2);
+        if (data.preview_url) {
+          linkSlot.innerHTML = `<a class="btn btn-green btn-sm" href="${data.preview_url}" target="_blank">Preview Protected Page</a>`;
+        }
+      } catch (err) {
+        box.textContent = 'Protected Bridge Error: ' + err.message;
+      }
+    }
+
+    async function getBotTrapSnippet() {
+      const box = document.getElementById('pbBox');
+      const site_id = document.getElementById('siteSelect').value;
+      const ad_script_url = document.getElementById('pbAdScript').value.trim();
+      box.textContent = 'Generating standalone 3-Layer Bot-Trap JS snippet...';
+      try {
+        const res = await fetch(`/bot-shield/snippet/${site_id}?ad_script_url=${encodeURIComponent(ad_script_url)}`);
+        const data = await res.json();
+        box.textContent = data.snippet_html || JSON.stringify(data, null, 2);
+      } catch (err) {
+        box.textContent = 'Snippet Error: ' + err.message;
+      }
+    }
+
+    async function loadLiveBotTelemetry() {
+      const box = document.getElementById('zoneAnalyzerBox');
+      box.textContent = 'Loading live SQLite bot telemetry per zone_id...';
+      try {
+        const res = await fetch('/bot-shield/telemetry/zones?limit=50');
+        box.textContent = JSON.stringify(await res.json(), null, 2);
+      } catch (err) {
+        box.textContent = 'Telemetry Error: ' + err.message;
+      }
+    }
+
+    async function runZoneIdAnalyzer() {
+      const box = document.getElementById('zoneAnalyzerBox');
+      const raw = document.getElementById('zoneCsvInput').value.trim();
+      let rows = [];
+      if (raw) {
+        rows = raw.split('|').map(part => {
+          const [zone_id, clicks, spend_usd, revenue_usd] = part.split(',').map(x => x.trim());
+          return {
+            zone_id,
+            clicks: parseInt(clicks || '0', 10),
+            spend_usd: parseFloat(spend_usd || '0'),
+            revenue_usd: parseFloat(revenue_usd || '0')
+          };
+        }).filter(r => r.zone_id);
+      } else {
+        rows = [
+          { zone_id: 'zone_8812_bot_heavy', clicks: 450, spend_usd: 3.10, revenue_usd: 0.45, bot_rate_pct: 42.0 },
+          { zone_id: 'zone_9041_clean_winner', clicks: 620, spend_usd: 3.50, revenue_usd: 5.95, bot_rate_pct: 3.2 },
+          { zone_id: 'zone_7720_loss', clicks: 500, spend_usd: 4.00, revenue_usd: 2.10, bot_rate_pct: 8.0 }
+        ];
+      }
+      box.textContent = 'Running Zone ID Blacklist & Whitelist analysis...';
+      try {
+        const res = await fetch('/bot-shield/zone-analyzer', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ rows })
+        });
+        box.textContent = JSON.stringify(await res.json(), null, 2);
+      } catch (err) {
+        box.textContent = 'Zone Analyzer Error: ' + err.message;
       }
     }
 

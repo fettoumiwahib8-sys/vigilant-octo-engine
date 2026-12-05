@@ -165,6 +165,21 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS bot_telemetry (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id TEXT NOT NULL,
+                zone_id TEXT NOT NULL,
+                geo TEXT NOT NULL,
+                device TEXT NOT NULL,
+                is_bot INTEGER NOT NULL,
+                reason TEXT NOT NULL,
+                dwell_ms INTEGER NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
         conn.commit()
 
 
@@ -591,6 +606,76 @@ def list_arbitrage_campaigns(limit: int = 20) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def record_bot_telemetry(
+    site_id: str,
+    zone_id: str,
+    geo: str,
+    device: str,
+    is_bot: bool,
+    reason: str = "clean",
+    dwell_ms: int = 0,
+) -> None:
+    """Persist per-zone visitor human/bot verification telemetry."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO bot_telemetry (
+                site_id, zone_id, geo, device, is_bot, reason, dwell_ms, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id or "site-02",
+                (zone_id or "unknown").strip(),
+                (geo or "XX").upper()[:4],
+                (device or "unknown").lower()[:24],
+                1 if is_bot else 0,
+                reason[:120],
+                max(0, int(dwell_ms)),
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def get_zone_bot_summary(limit: int = 50) -> list[dict]:
+    """Aggregate total visits, bot hits, and bot rate % per zone_id."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT zone_id,
+                   COUNT(*) AS total_visits,
+                   SUM(is_bot) AS bot_hits,
+                   ROUND(AVG(dwell_ms), 0) AS avg_dwell_ms,
+                   MAX(created_at) AS last_seen
+            FROM bot_telemetry
+            GROUP BY zone_id
+            ORDER BY bot_hits DESC, total_visits DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+    result: list[dict] = []
+    for r in rows:
+        total = int(r["total_visits"] or 0)
+        bots = int(r["bot_hits"] or 0)
+        bot_rate = round((bots / total) * 100.0, 1) if total > 0 else 0.0
+        result.append(
+            {
+                "zone_id": r["zone_id"],
+                "total_visits": total,
+                "bot_hits": bots,
+                "human_hits": max(0, total - bots),
+                "bot_rate_pct": bot_rate,
+                "avg_dwell_ms": int(r["avg_dwell_ms"] or 0),
+                "last_seen": r["last_seen"],
+            }
+        )
+    return result
+
+
 def get_stale_articles(site_id: str, older_than_days: int = 60, limit: int = 10) -> list[dict]:
     """Find articles that have not been refreshed within older_than_days."""
     init_db()
@@ -901,6 +986,76 @@ def list_arbitrage_campaigns(limit: int = 20) -> list[dict]:
             (limit,),
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+def record_bot_telemetry(
+    site_id: str,
+    zone_id: str,
+    geo: str,
+    device: str,
+    is_bot: bool,
+    reason: str = "clean",
+    dwell_ms: int = 0,
+) -> None:
+    """Persist per-zone visitor human/bot verification telemetry."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO bot_telemetry (
+                site_id, zone_id, geo, device, is_bot, reason, dwell_ms, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id or "site-02",
+                (zone_id or "unknown").strip(),
+                (geo or "XX").upper()[:4],
+                (device or "unknown").lower()[:24],
+                1 if is_bot else 0,
+                reason[:120],
+                max(0, int(dwell_ms)),
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def get_zone_bot_summary(limit: int = 50) -> list[dict]:
+    """Aggregate total visits, bot hits, and bot rate % per zone_id."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT zone_id,
+                   COUNT(*) AS total_visits,
+                   SUM(is_bot) AS bot_hits,
+                   ROUND(AVG(dwell_ms), 0) AS avg_dwell_ms,
+                   MAX(created_at) AS last_seen
+            FROM bot_telemetry
+            GROUP BY zone_id
+            ORDER BY bot_hits DESC, total_visits DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+    result: list[dict] = []
+    for r in rows:
+        total = int(r["total_visits"] or 0)
+        bots = int(r["bot_hits"] or 0)
+        bot_rate = round((bots / total) * 100.0, 1) if total > 0 else 0.0
+        result.append(
+            {
+                "zone_id": r["zone_id"],
+                "total_visits": total,
+                "bot_hits": bots,
+                "human_hits": max(0, total - bots),
+                "bot_rate_pct": bot_rate,
+                "avg_dwell_ms": int(r["avg_dwell_ms"] or 0),
+                "last_seen": r["last_seen"],
+            }
+        )
+    return result
 
 
 def list_queue(site_id: str | None = None, limit: int = 30) -> list[dict]:
@@ -1221,6 +1376,76 @@ def list_arbitrage_campaigns(limit: int = 20) -> list[dict]:
             (limit,),
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+def record_bot_telemetry(
+    site_id: str,
+    zone_id: str,
+    geo: str,
+    device: str,
+    is_bot: bool,
+    reason: str = "clean",
+    dwell_ms: int = 0,
+) -> None:
+    """Persist per-zone visitor human/bot verification telemetry."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO bot_telemetry (
+                site_id, zone_id, geo, device, is_bot, reason, dwell_ms, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id or "site-02",
+                (zone_id or "unknown").strip(),
+                (geo or "XX").upper()[:4],
+                (device or "unknown").lower()[:24],
+                1 if is_bot else 0,
+                reason[:120],
+                max(0, int(dwell_ms)),
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def get_zone_bot_summary(limit: int = 50) -> list[dict]:
+    """Aggregate total visits, bot hits, and bot rate % per zone_id."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT zone_id,
+                   COUNT(*) AS total_visits,
+                   SUM(is_bot) AS bot_hits,
+                   ROUND(AVG(dwell_ms), 0) AS avg_dwell_ms,
+                   MAX(created_at) AS last_seen
+            FROM bot_telemetry
+            GROUP BY zone_id
+            ORDER BY bot_hits DESC, total_visits DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+    result: list[dict] = []
+    for r in rows:
+        total = int(r["total_visits"] or 0)
+        bots = int(r["bot_hits"] or 0)
+        bot_rate = round((bots / total) * 100.0, 1) if total > 0 else 0.0
+        result.append(
+            {
+                "zone_id": r["zone_id"],
+                "total_visits": total,
+                "bot_hits": bots,
+                "human_hits": max(0, total - bots),
+                "bot_rate_pct": bot_rate,
+                "avg_dwell_ms": int(r["avg_dwell_ms"] or 0),
+                "last_seen": r["last_seen"],
+            }
+        )
+    return result
 
 
 def _tokenize(text: str) -> set[str]:
@@ -1621,6 +1846,76 @@ def list_arbitrage_campaigns(limit: int = 20) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def record_bot_telemetry(
+    site_id: str,
+    zone_id: str,
+    geo: str,
+    device: str,
+    is_bot: bool,
+    reason: str = "clean",
+    dwell_ms: int = 0,
+) -> None:
+    """Persist per-zone visitor human/bot verification telemetry."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO bot_telemetry (
+                site_id, zone_id, geo, device, is_bot, reason, dwell_ms, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id or "site-02",
+                (zone_id or "unknown").strip(),
+                (geo or "XX").upper()[:4],
+                (device or "unknown").lower()[:24],
+                1 if is_bot else 0,
+                reason[:120],
+                max(0, int(dwell_ms)),
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def get_zone_bot_summary(limit: int = 50) -> list[dict]:
+    """Aggregate total visits, bot hits, and bot rate % per zone_id."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT zone_id,
+                   COUNT(*) AS total_visits,
+                   SUM(is_bot) AS bot_hits,
+                   ROUND(AVG(dwell_ms), 0) AS avg_dwell_ms,
+                   MAX(created_at) AS last_seen
+            FROM bot_telemetry
+            GROUP BY zone_id
+            ORDER BY bot_hits DESC, total_visits DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+    result: list[dict] = []
+    for r in rows:
+        total = int(r["total_visits"] or 0)
+        bots = int(r["bot_hits"] or 0)
+        bot_rate = round((bots / total) * 100.0, 1) if total > 0 else 0.0
+        result.append(
+            {
+                "zone_id": r["zone_id"],
+                "total_visits": total,
+                "bot_hits": bots,
+                "human_hits": max(0, total - bots),
+                "bot_rate_pct": bot_rate,
+                "avg_dwell_ms": int(r["avg_dwell_ms"] or 0),
+                "last_seen": r["last_seen"],
+            }
+        )
+    return result
+
+
 def is_image_used(source_url: str = "", image_hash: str = "") -> bool:
     """Check if an image URL or content SHA256 hash has already been used."""
     init_db()
@@ -2014,6 +2309,76 @@ def list_arbitrage_campaigns(limit: int = 20) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def record_bot_telemetry(
+    site_id: str,
+    zone_id: str,
+    geo: str,
+    device: str,
+    is_bot: bool,
+    reason: str = "clean",
+    dwell_ms: int = 0,
+) -> None:
+    """Persist per-zone visitor human/bot verification telemetry."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO bot_telemetry (
+                site_id, zone_id, geo, device, is_bot, reason, dwell_ms, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id or "site-02",
+                (zone_id or "unknown").strip(),
+                (geo or "XX").upper()[:4],
+                (device or "unknown").lower()[:24],
+                1 if is_bot else 0,
+                reason[:120],
+                max(0, int(dwell_ms)),
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def get_zone_bot_summary(limit: int = 50) -> list[dict]:
+    """Aggregate total visits, bot hits, and bot rate % per zone_id."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT zone_id,
+                   COUNT(*) AS total_visits,
+                   SUM(is_bot) AS bot_hits,
+                   ROUND(AVG(dwell_ms), 0) AS avg_dwell_ms,
+                   MAX(created_at) AS last_seen
+            FROM bot_telemetry
+            GROUP BY zone_id
+            ORDER BY bot_hits DESC, total_visits DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+    result: list[dict] = []
+    for r in rows:
+        total = int(r["total_visits"] or 0)
+        bots = int(r["bot_hits"] or 0)
+        bot_rate = round((bots / total) * 100.0, 1) if total > 0 else 0.0
+        result.append(
+            {
+                "zone_id": r["zone_id"],
+                "total_visits": total,
+                "bot_hits": bots,
+                "human_hits": max(0, total - bots),
+                "bot_rate_pct": bot_rate,
+                "avg_dwell_ms": int(r["avg_dwell_ms"] or 0),
+                "last_seen": r["last_seen"],
+            }
+        )
+    return result
+
+
 def add_digital_products(site_id: str, products: list[dict]) -> int:
     """Insert digital products into the site's catalog (ignoring duplicate product_url)."""
     init_db()
@@ -2306,3 +2671,73 @@ def list_arbitrage_campaigns(limit: int = 20) -> list[dict]:
             (limit,),
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+def record_bot_telemetry(
+    site_id: str,
+    zone_id: str,
+    geo: str,
+    device: str,
+    is_bot: bool,
+    reason: str = "clean",
+    dwell_ms: int = 0,
+) -> None:
+    """Persist per-zone visitor human/bot verification telemetry."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO bot_telemetry (
+                site_id, zone_id, geo, device, is_bot, reason, dwell_ms, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id or "site-02",
+                (zone_id or "unknown").strip(),
+                (geo or "XX").upper()[:4],
+                (device or "unknown").lower()[:24],
+                1 if is_bot else 0,
+                reason[:120],
+                max(0, int(dwell_ms)),
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def get_zone_bot_summary(limit: int = 50) -> list[dict]:
+    """Aggregate total visits, bot hits, and bot rate % per zone_id."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT zone_id,
+                   COUNT(*) AS total_visits,
+                   SUM(is_bot) AS bot_hits,
+                   ROUND(AVG(dwell_ms), 0) AS avg_dwell_ms,
+                   MAX(created_at) AS last_seen
+            FROM bot_telemetry
+            GROUP BY zone_id
+            ORDER BY bot_hits DESC, total_visits DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+    result: list[dict] = []
+    for r in rows:
+        total = int(r["total_visits"] or 0)
+        bots = int(r["bot_hits"] or 0)
+        bot_rate = round((bots / total) * 100.0, 1) if total > 0 else 0.0
+        result.append(
+            {
+                "zone_id": r["zone_id"],
+                "total_visits": total,
+                "bot_hits": bots,
+                "human_hits": max(0, total - bots),
+                "bot_rate_pct": bot_rate,
+                "avg_dwell_ms": int(r["avg_dwell_ms"] or 0),
+                "last_seen": r["last_seen"],
+            }
+        )
+    return result

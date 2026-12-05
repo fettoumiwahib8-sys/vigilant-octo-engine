@@ -753,6 +753,50 @@ class BeastPlatformTests(unittest.TestCase):
         self.assertIn("instant", res["mfa_policy_risks"])
         self.assertEqual(len(res["superior_2026_angles"]), 3)
 
+    def test_bot_geo_shield_and_zone_analyzer(self) -> None:
+        from pathlib import Path
+        from bot_geo_shield import (
+            analyze_zone_ids,
+            build_protected_adsterra_bridge,
+            recommend_geos_for_budget,
+        )
+        import storage
+
+        storage.init_db()
+
+        geo_res = recommend_geos_for_budget(budget_usd=50.0, network="monetag", traffic_type="in_page_push", limit=5)
+        self.assertEqual(len(geo_res["recommendations"]), 5)
+        top_geo = geo_res["recommendations"][0]
+        self.assertGreater(top_geo["projected_roas_pct"], 130.0)
+        self.assertLess(top_geo["max_safe_bid_usd"], top_geo["break_even_cpc_usd"])
+
+        bridge = build_protected_adsterra_bridge(
+            site_id="site-02",
+            title="2026 Solar Savings Estimator",
+            template_type="utility",
+            ad_network="adsterra",
+            ad_script_url="https://cdn.example.com/socialbar.js",
+        )
+        html_path = Path(bridge["file_path"])
+        self.assertTrue(html_path.exists())
+        html = html_path.read_text(encoding="utf-8")
+        self.assertIn("navigator.webdriver", html)
+        self.assertIn("bot-honeypot-trap", html)
+        self.assertIn("cdn.example.com/socialbar.js", html)
+
+        storage.record_bot_telemetry("site-02", "zone_999_bot", "BR", "mobile", True, "webdriver_flag", 120)
+        storage.record_bot_telemetry("site-02", "zone_999_bot", "BR", "mobile", True, "honeypot_clicked", 90)
+        storage.record_bot_telemetry("site-02", "zone_111_clean", "MX", "mobile", False, "verified_human_interaction", 2400)
+
+        analysis = analyze_zone_ids(
+            [
+                {"zone_id": "zone_999_bot", "clicks": 300, "spend_usd": 1.50, "revenue_usd": 0.20},
+                {"zone_id": "zone_111_clean", "clicks": 500, "spend_usd": 2.50, "revenue_usd": 4.20},
+            ]
+        )
+        self.assertIn("zone_999_bot", analysis["blacklist_csv"])
+        self.assertIn("zone_111_clean", analysis["whitelist_csv"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -23,6 +23,12 @@ from arbitrage_shield import (
     build_2026_arbitrage_bridge_html,
     generate_cloudflare_ivt_worker,
 )
+from bot_geo_shield import (
+    analyze_zone_ids,
+    build_protected_adsterra_bridge,
+    generate_bot_trap_snippet,
+    recommend_geos_for_budget,
+)
 from competitor_spy import scan_easy_win_opportunity, spy_on_niche_competitors
 from config import settings
 from digital_products import (
@@ -1047,3 +1053,130 @@ async def api_funnel_dissector(req: FunnelDissectorRequest) -> dict:
         competitor_ad_text=req.competitor_ad_text,
         vertical_key=req.vertical_key,
     )
+
+
+# ---------------------------------------------------------------------------
+# Section 4: Deep Geo Yield Radar, 3-Layer Bot-Trap & ZoneID Blacklist Engine
+# ---------------------------------------------------------------------------
+
+
+class GeoRadarRequest(BaseModel):
+    budget_usd: float = 50.0
+    network: str = "monetag"
+    traffic_type: str = "in_page_push"
+    limit: int = 8
+
+
+class BotTelemetryRequest(BaseModel):
+    site_id: str = "site-02"
+    zone_id: str = "direct"
+    geo: str = "XX"
+    device: str = "mobile"
+    is_bot: bool = False
+    reason: str = "clean"
+    dwell_ms: int = 600
+
+
+class ProtectedBridgeRequest(BaseModel):
+    site_id: str = "site-02"
+    title: str
+    template_type: str = "utility"
+    ad_network: str = "monetag"
+    ad_script_url: str = ""
+    direct_link_url: str = ""
+
+
+class ZoneRowInput(BaseModel):
+    zone_id: str
+    clicks: int = 0
+    spend_usd: float = 0.0
+    revenue_usd: float = 0.0
+    bot_rate_pct: float | None = None
+
+
+class ZoneAnalyzerRequest(BaseModel):
+    rows: list[ZoneRowInput] = []
+    min_bot_rate_pct: float = 25.0
+    kill_roas_pct: float = 105.0
+    min_scale_roas_pct: float = 130.0
+    min_spend_for_kill_usd: float = 3.0
+
+
+@app.post("/bot-shield/geo-radar")
+def api_bot_shield_geo_radar(req: GeoRadarRequest) -> dict:
+    """Rank countries by CPC-vs-eCPM spread, max safe bid, and budget fit."""
+    return recommend_geos_for_budget(
+        budget_usd=req.budget_usd,
+        network=req.network,
+        traffic_type=req.traffic_type,
+        limit=req.limit,
+    )
+
+
+@app.post("/bot-shield/telemetry")
+def api_bot_shield_telemetry(req: BotTelemetryRequest) -> dict:
+    """Record client-side 3-Layer Bot-Trap verification telemetry per zone_id."""
+    storage.record_bot_telemetry(
+        site_id=req.site_id,
+        zone_id=req.zone_id,
+        geo=req.geo,
+        device=req.device,
+        is_bot=req.is_bot,
+        reason=req.reason,
+        dwell_ms=req.dwell_ms,
+    )
+    return {"recorded": True, "zone_id": req.zone_id, "is_bot": req.is_bot}
+
+
+@app.get("/bot-shield/telemetry/zones")
+def api_bot_shield_telemetry_zones(limit: int = 50) -> dict:
+    """Return aggregated bot rates and dwell times per zone_id from SQLite."""
+    return {"zones": storage.get_zone_bot_summary(limit=limit)}
+
+
+@app.post("/bot-shield/zone-analyzer")
+def api_bot_shield_zone_analyzer(req: ZoneAnalyzerRequest) -> dict:
+    """Combine live bot telemetry and spend/revenue rows to output Blacklist & Whitelist Zone IDs."""
+    cleaned_rows = []
+    for r in req.rows:
+        d = r.model_dump(exclude_none=True)
+        cleaned_rows.append(d)
+    return analyze_zone_ids(
+        rows=cleaned_rows,
+        min_bot_rate_pct=req.min_bot_rate_pct,
+        kill_roas_pct=req.kill_roas_pct,
+        min_scale_roas_pct=req.min_scale_roas_pct,
+        min_spend_for_kill_usd=req.min_spend_for_kill_usd,
+    )
+
+
+@app.post("/bot-shield/bridge/generate")
+def api_bot_shield_bridge_generate(req: ProtectedBridgeRequest) -> dict:
+    """Build a <0.5s Utility/Quiz page protected by 3-Layer Bot-Trap & Ad-Gating."""
+    get_site(req.site_id)
+    return build_protected_adsterra_bridge(
+        site_id=req.site_id,
+        title=req.title,
+        template_type=req.template_type,
+        ad_network=req.ad_network,
+        ad_script_url=req.ad_script_url,
+        direct_link_url=req.direct_link_url,
+    )
+
+
+@app.get("/bot-shield/bridge/preview/{site_id}/{slug}", response_class=HTMLResponse)
+def api_bot_shield_bridge_preview(site_id: str, slug: str) -> HTMLResponse:
+    """Preview a generated Bot-Trap protected Utility/Quiz page."""
+    get_site(site_id)
+    safe_slug = "".join(c for c in slug if c.isalnum() or c == "-")
+    bridge_path = Path(__file__).resolve().parent / "data" / "protected_bridges" / site_id / f"{safe_slug}.html"
+    if not bridge_path.exists():
+        raise HTTPException(status_code=404, detail="Protected bridge page not found.")
+    return HTMLResponse(bridge_path.read_text(encoding="utf-8"))
+
+
+@app.get("/bot-shield/snippet/{site_id}")
+def api_bot_shield_snippet(site_id: str, ad_script_url: str = "") -> dict:
+    """Return standalone 3-Layer Bot-Trap & Ad-Gating JS snippet for any static page."""
+    get_site(site_id)
+    return generate_bot_trap_snippet(site_id=site_id, ad_script_url=ad_script_url)
