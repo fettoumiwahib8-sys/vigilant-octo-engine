@@ -577,6 +577,25 @@
           </div>
           <pre id="s2sBox">Click "Get Tracking URL Macros" to copy the exact campaign URL parameters for PropellerAds/Galaksion, or test a Qualified Visit Postback above.</pre>
         </div>
+
+        <div class="card">
+          <h2>5. Dual-CSV Profit Reconciler (Buyer Spend vs. Monetizer Revenue)</h2>
+          <div class="sub">Paste raw CSV exports from PropellerAds/Galaksion (Zone, Clicks, Cost) and Adsterra/Monetag (SubID/Zone, Revenue) to calculate real Net P&amp;L and export Blacklist/Whitelist CSVs.</div>
+          <div class="grid-2" style="margin-top:12px;">
+            <div>
+              <label style="font-size:12px; color:var(--muted); display:block; margin-bottom:6px;">Traffic Buyer CSV (PropellerAds / Galaksion)</label>
+              <textarea id="csvBuyerInput" rows="5" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px; font-size:12.5px;" placeholder="zone_id,clicks,cost&#10;1001,650,$3.25&#10;1002,520,$3.10&#10;1003,400,$2.80"></textarea>
+            </div>
+            <div>
+              <label style="font-size:12px; color:var(--muted); display:block; margin-bottom:6px;">Monetizer CSV (Adsterra / Monetag)</label>
+              <textarea id="csvMonetizerInput" rows="5" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px; font-size:12.5px;" placeholder="zone_id,revenue&#10;1001,$6.10&#10;1002,$1.40&#10;1003,$0.60"></textarea>
+            </div>
+          </div>
+          <div class="form-row" style="margin-top:10px;">
+            <button class="btn btn-green" onclick="runDualCsvReconcile()">Reconcile Profit &amp; Export Blacklist/Whitelist</button>
+          </div>
+          <pre id="dualCsvBox">Paste both CSVs above or click "Reconcile Profit & Export Blacklist/Whitelist" directly to run with sample CSVs.</pre>
+        </div>
       </section>
     </main>
   </div>
@@ -1500,6 +1519,26 @@
         box.textContent = JSON.stringify(await res.json(), null, 2);
       } catch (err) {
         box.textContent = 'S2S Logs Error: ' + err.message;
+      }
+    }
+
+    async function runDualCsvReconcile() {
+      const box = document.getElementById('dualCsvBox');
+      let buyer_csv = document.getElementById('csvBuyerInput').value.trim();
+      let monetizer_csv = document.getElementById('csvMonetizerInput').value.trim();
+      if (!buyer_csv) {
+        buyer_csv = 'zone_id,clicks,cost\n1001,650,$3.25\n1002,520,$3.10\n1003,400,$2.80';
+        monetizer_csv = 'zone_id,revenue\n1001,$6.10\n1002,$1.40\n1003,$0.60';
+      }
+      box.textContent = 'Reconciling Buyer Spend vs Monetizer Revenue & Bot Rates...';
+      try {
+        const res = await fetch('/bot-shield/dual-csv-reconcile', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ buyer_csv, monetizer_csv })
+        });
+        box.textContent = JSON.stringify(await res.json(), null, 2);
+      } catch (err) {
+        box.textContent = 'Dual CSV Reconcile Error: ' + err.message;
       }
     }
 

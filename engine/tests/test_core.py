@@ -848,6 +848,25 @@ class BeastPlatformTests(unittest.TestCase):
         logs = storage.list_s2s_postbacks(limit=10)
         self.assertTrue(any(row["click_id"] == "cid_human_99" and row["qualified"] == 1 for row in logs))
 
+    def test_dual_csv_profit_reconciler(self) -> None:
+        from bot_geo_shield import reconcile_dual_csv_profit
+
+        buyer_csv = "Zone ID,Clicks,Cost\n5001,600,$3.00\n5002,500,$3.50\n"
+        monetizer_csv = "SubID,Revenue\n5001,$5.40\n5002,$1.50\n"
+        res = reconcile_dual_csv_profit(buyer_csv, monetizer_csv, min_spend_for_kill_usd=3.0)
+
+        self.assertEqual(res["revenue_mode"], "exact_per_zone_match")
+        self.assertEqual(res["pnl"]["total_spend_usd"], 6.5)
+        self.assertEqual(res["pnl"]["total_revenue_usd"], 6.9)
+        self.assertEqual(res["pnl"]["net_profit_usd"], 0.4)
+        self.assertIn("5001", res["whitelist_csv"])
+        self.assertIn("5002", res["blacklist_csv"])
+
+        agg_monetizer = "Date,Earnings\n2026-12-06,$10.00\n"
+        res2 = reconcile_dual_csv_profit(buyer_csv, agg_monetizer)
+        self.assertEqual(res2["revenue_mode"], "proportional_bot_weighted")
+        self.assertEqual(res2["pnl"]["total_revenue_usd"], 10.0)
+
 
 if __name__ == "__main__":
     unittest.main()

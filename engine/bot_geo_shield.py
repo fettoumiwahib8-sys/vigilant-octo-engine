@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import csv
 from html import escape
+import io
 from pathlib import Path
 import re
 from typing import Any
@@ -685,4 +687,123 @@ async def fire_qualified_visit_postback(
         "click_id": clean_cid,
         "zone_id": zone_id,
         "postback_url": pb_url,
+    }
+
+
+def _to_float(val: Any) -> float:
+    cleaned = re.sub(r"[^0-9.\-]", "", str(val or ""))
+    try:
+        return float(cleaned) if cleaned else 0.0
+    except ValueError:
+        return 0.0
+
+
+def _to_int(val: Any) -> int:
+    return int(round(_to_float(val)))
+
+
+def parse_flexible_csv(csv_text: str) -> list[dict[str, str]]:
+    """Parse comma, semicolon, or tab-separated CSV text with normalized lowercase headers."""
+    text = (csv_text or "").strip()
+    if not text:
+        return []
+    first_line = text.splitlines()[0]
+    delimiter = ";" if first_line.count(";") > first_line.count(",") else ("\t" if "\t" in first_line else ",")
+    reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
+    rows: list[dict[str, str]] = []
+    for raw in reader:
+        norm = {str(k or "").strip().lower().replace(" ", "_"): str(v or "").strip() for k, v in raw.items() if k}
+        if norm:
+            rows.append(norm)
+    return rows
+
+
+def _pick(row: dict[str, str], keys: tuple[str, ...]) -> str:
+    for k in keys:
+        if k in row and row[k] != "":
+            return row[k]
+    return ""
+
+
+def reconcile_dual_csv_profit(
+    buyer_csv: str,
+    monetizer_csv: str = "",
+    min_bot_rate_pct: float = 25.0,
+    kill_roas_pct: float = 105.0,
+    min_scale_roas_pct: float = 130.0,
+    min_spend_for_kill_usd: float = 3.0,
+) -> dict[str, Any]:
+    """Join Traffic-Buyer CSV (PropellerAds/Galaksion) with Monetizer CSV (Adsterra/Monetag) and SQLite bot rates."""
+    buyer_rows = parse_flexible_csv(buyer_csv)
+    mon_rows = parse_flexible_csv(monetizer_csv)
+
+    zone_stats: dict[str, dict[str, Any]] = {}
+    for r in buyer_rows:
+        zid = _pick(r, ("zone_id", "zone", "zoneid", "sub_id", "subid", "utm_content", "placement"))
+        if not zid:
+            continue
+        clicks = _to_int(_pick(r, ("clicks", "visits", "impressions")))
+        spend = _to_float(_pick(r, ("spend_usd", "spend", "cost", "amount")))
+        prev = zone_stats.setdefault(zid, {"zone_id": zid, "clicks": 0, "spend_usd": 0.0, "revenue_usd": 0.0})
+        prev["clicks"] += clicks
+        prev["spend_usd"] += spend
+
+    revenue_by_zone: dict[str, float] = {}
+    total_mon_revenue = 0.0
+    for r in mon_rows:
+        rev = _to_float(_pick(r, ("revenue_usd", "revenue", "earnings", "profit", "income", "payout")))
+        total_mon_revenue += rev
+        zid = _pick(r, ("zone_id", "zone", "zoneid", "sub_id", "subid", "utm_content", "placement"))
+        if zid:
+            revenue_by_zone[zid] = revenue_by_zone.get(zid, 0.0) + rev
+
+    revenue_mode = "exact_per_zone_match"
+    if revenue_by_zone:
+        for zid, st in zone_stats.items():
+            st["revenue_usd"] = round(revenue_by_zone.get(zid, 0.0), 4)
+    elif total_mon_revenue > 0 and zone_stats:
+        revenue_mode = "proportional_bot_weighted"
+        telemetry_map = {z["zone_id"]: z for z in storage.get_zone_bot_summary(limit=200)}
+        weights: dict[str, float] = {}
+        for zid, st in zone_stats.items():
+            bot_pct = float(telemetry_map.get(zid, {}).get("bot_rate_pct", 0.0))
+            clean_ratio = max(0.05, 1.0 - (bot_pct / 100.0))
+            weights[zid] = max(1.0, st["clicks"]) * clean_ratio
+        total_w = sum(weights.values()) or 1.0
+        for zid, st in zone_stats.items():
+            st["revenue_usd"] = round(total_mon_revenue * (weights[zid] / total_w), 4)
+
+    combined_list = list(zone_stats.values())
+    analysis = analyze_zone_ids(
+        rows=combined_list,
+        min_bot_rate_pct=min_bot_rate_pct,
+        kill_roas_pct=kill_roas_pct,
+        min_scale_roas_pct=min_scale_roas_pct,
+        min_spend_for_kill_usd=min_spend_for_kill_usd,
+    )
+
+    total_clicks = sum(x["clicks"] for x in combined_list)
+    total_spend = round(sum(x["spend_usd"] for x in combined_list), 2)
+    total_rev = round(
+        sum(x["revenue_usd"] for x in combined_list) if (revenue_by_zone or not total_mon_revenue) else total_mon_revenue,
+        2,
+    )
+    net_profit = round(total_rev - total_spend, 2)
+    overall_roas = round((total_rev / total_spend) * 100.0, 1) if total_spend > 0 else 0.0
+    real_cpc = round(total_spend / total_clicks, 4) if total_clicks > 0 else 0.0
+    real_ecpm = round((total_rev / total_clicks) * 1000.0, 2) if total_clicks > 0 else 0.0
+
+    return {
+        "revenue_mode": revenue_mode,
+        "pnl": {
+            "total_zones": len(combined_list),
+            "total_clicks": total_clicks,
+            "total_spend_usd": total_spend,
+            "total_revenue_usd": total_rev,
+            "net_profit_usd": net_profit,
+            "overall_roas_pct": overall_roas,
+            "real_cpc_usd": real_cpc,
+            "real_ecpm_usd": real_ecpm,
+        },
+        **analysis,
     }

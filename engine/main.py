@@ -29,6 +29,7 @@ from bot_geo_shield import (
     build_protected_adsterra_bridge,
     fire_qualified_visit_postback,
     generate_bot_trap_snippet,
+    reconcile_dual_csv_profit,
     recommend_geos_for_budget,
 )
 from competitor_spy import scan_easy_win_opportunity, spy_on_niche_competitors
@@ -1228,3 +1229,27 @@ async def api_s2s_qualify(req: S2SQualifyRequest) -> dict:
 def api_s2s_logs(limit: int = 30) -> dict:
     """List recent S2S Postback conversion training events from SQLite."""
     return {"logs": storage.list_s2s_postbacks(limit=limit)}
+
+
+class DualCsvReconcileRequest(BaseModel):
+    buyer_csv: str
+    monetizer_csv: str = ""
+    min_bot_rate_pct: float = 25.0
+    kill_roas_pct: float = 105.0
+    min_scale_roas_pct: float = 130.0
+    min_spend_for_kill_usd: float = 3.0
+
+
+@app.post("/bot-shield/dual-csv-reconcile")
+def api_dual_csv_reconcile(req: DualCsvReconcileRequest) -> dict:
+    """Join raw Buyer CSV (PropellerAds/Galaksion) with Monetizer CSV (Adsterra/Monetag) & SQLite bot telemetry."""
+    if not req.buyer_csv.strip():
+        raise HTTPException(status_code=400, detail="buyer_csv cannot be empty.")
+    return reconcile_dual_csv_profit(
+        buyer_csv=req.buyer_csv,
+        monetizer_csv=req.monetizer_csv,
+        min_bot_rate_pct=req.min_bot_rate_pct,
+        kill_roas_pct=req.kill_roas_pct,
+        min_scale_roas_pct=req.min_scale_roas_pct,
+        min_spend_for_kill_usd=req.min_spend_for_kill_usd,
+    )
