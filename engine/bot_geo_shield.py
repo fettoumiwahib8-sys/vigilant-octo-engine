@@ -6,6 +6,8 @@ from html import escape
 from pathlib import Path
 import re
 from typing import Any
+from urllib.parse import quote_plus
+import httpx
 
 import storage
 
@@ -226,15 +228,23 @@ def generate_bot_trap_snippet(
 (function() {{
   const params = new URLSearchParams(window.location.search);
   const zoneId = params.get("utm_content") || params.get("zoneid") || "direct";
+  const clickId = params.get("clickid") || params.get("click_id") || params.get("subid") || params.get("visitor_id") || "";
+  const network = params.get("utm_source") || "propellerads";
   const geo = params.get("geo") || "XX";
   const startedAt = performance.now();
   let humanInteracted = false;
   let telemetrySent = false;
+  let s2sSent = false;
+  let maxScrollPct = 0;
 
   const markHuman = () => {{ humanInteracted = true; }};
   ["mousemove", "touchstart", "scroll", "keydown", "pointerdown"].forEach(ev =>
     window.addEventListener(ev, markHuman, {{ once: true, passive: true }})
   );
+  window.addEventListener("scroll", () => {{
+    const docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    maxScrollPct = Math.max(maxScrollPct, Math.min(100, Math.round((window.scrollY / docH) * 100)));
+  }}, {{ passive: true }});
 
   function detectBotSignals() {{
     if (navigator.webdriver) return "webdriver_flag";
@@ -290,6 +300,27 @@ def generate_bot_trap_snippet(
       s.src = adUrl;
       s.async = true;
       document.body.appendChild(s);
+    }}
+
+    // Qualified Visit S2S Postback Trainer (fires after 12s if human stays & scrolls)
+    if (clickId) {{
+      setTimeout(function() {{
+        if (s2sSent || maxScrollPct < 25) return;
+        s2sSent = true;
+        const s2sPayload = JSON.stringify({{
+          site_id: "{safe_site}",
+          network: network,
+          click_id: clickId,
+          zone_id: zoneId,
+          is_bot: false,
+          dwell_ms: Math.round(performance.now() - startedAt),
+          scroll_pct: maxScrollPct,
+          cta_clicked: humanInteracted
+        }});
+        if (navigator.sendBeacon) {{
+          navigator.sendBeacon("/bot-shield/s2s/qualify", new Blob([s2sPayload], {{ type: "application/json" }}));
+        }}
+      }}, 12000);
     }}
   }}, 600);
 }})();
@@ -518,4 +549,140 @@ def analyze_zone_ids(
         "watch_zones": watch_zones,
         "blacklist_csv": ", ".join(z["zone_id"] for z in blacklist_zones),
         "whitelist_csv": ", ".join(z["zone_id"] for z in whitelist_zones),
+    }
+
+
+POSTBACK_TEMPLATES: dict[str, dict[str, str]] = {
+    "propellerads": {
+        "label": "PropellerAds (CPA Goal / SmartCPC)",
+        "postback_example": "https://ad.propellerads.com/conversion.php?aid=YOUR_AID&pid=YOUR_PID&tid=YOUR_TID&visitor_id={click_id}&payout={payout}",
+        "campaign_url_macros": "?utm_source=propellerads&utm_content=${ZONE_ID}&clickid=${SUBID}&geo=${COUNTRY}",
+    },
+    "galaksion": {
+        "label": "Galaksion",
+        "postback_example": "https://postback.galaksion.com/pb?click_id={click_id}&payout={payout}",
+        "campaign_url_macros": "?utm_source=galaksion&utm_content=[zone_id]&clickid=[click_id]&geo=[country]",
+    },
+    "richads": {
+        "label": "RichAds (Target CPA)",
+        "postback_example": "https://pb.richads.com/conversion?click_id={click_id}&payout={payout}",
+        "campaign_url_macros": "?utm_source=richads&utm_content=[PUBLISHER_ID]&clickid=[CLICK_ID]&geo=[COUNTRY_CODE]",
+    },
+    "hilltopads": {
+        "label": "HilltopAds",
+        "postback_example": "https://postback.hilltopads.com/conversion?clickid={click_id}&payout={payout}",
+        "campaign_url_macros": "?utm_source=hilltopads&utm_content={{zoneid}}&clickid={{token}}&geo={{geo}}",
+    },
+}
+
+
+def build_s2s_postback_url(
+    network: str,
+    click_id: str,
+    template_override: str = "",
+    payout: float = 0.01,
+) -> str:
+    """Substitute click_id and payout into a network S2S postback URL template."""
+    tpl = template_override.strip()
+    if not tpl:
+        tpl = POSTBACK_TEMPLATES.get(network.lower(), POSTBACK_TEMPLATES["propellerads"])["postback_example"]
+    safe_cid = quote_plus(click_id.strip())
+    return (
+        tpl.replace("{click_id}", safe_cid)
+        .replace("${SUBID}", safe_cid)
+        .replace("{clickid}", safe_cid)
+        .replace("{payout}", f"{payout:.4f}")
+    )
+
+
+async def fire_qualified_visit_postback(
+    site_id: str,
+    network: str,
+    click_id: str,
+    zone_id: str = "direct",
+    is_bot: bool = False,
+    dwell_ms: int = 0,
+    scroll_pct: int = 0,
+    cta_clicked: bool = False,
+    postback_template: str = "",
+    min_dwell_ms: int = 12000,
+    min_scroll_pct: int = 40,
+    payout: float = 0.01,
+) -> dict[str, Any]:
+    """Verify visitor engagement, fire S2S postback only for qualified humans, and log to SQLite."""
+    clean_cid = click_id.strip()
+    qualified = (
+        not is_bot
+        and bool(clean_cid)
+        and dwell_ms >= min_dwell_ms
+        and (scroll_pct >= min_scroll_pct or cta_clicked)
+    )
+
+    if not qualified:
+        reason = (
+            "bot_flagged"
+            if is_bot
+            else ("missing_click_id" if not clean_cid else f"insufficient_engagement (dwell={dwell_ms}ms, scroll={scroll_pct}%)")
+        )
+        storage.record_s2s_postback(
+            site_id=site_id,
+            network=network,
+            click_id=clean_cid or "none",
+            zone_id=zone_id,
+            qualified=False,
+            dwell_ms=dwell_ms,
+            scroll_pct=scroll_pct,
+            postback_url="",
+            http_status=0,
+        )
+        return {
+            "qualified": False,
+            "fired": False,
+            "reason": reason,
+            "network": network,
+            "click_id": clean_cid,
+        }
+
+    pb_url = build_s2s_postback_url(
+        network=network,
+        click_id=clean_cid,
+        template_override=postback_template,
+        payout=payout,
+    )
+
+    http_status = 0
+    fired = False
+    mode = "dry_run_no_live_template"
+    if postback_template.strip().startswith(("http://", "https://")):
+        try:
+            async with httpx.AsyncClient(timeout=6.0) as client:
+                resp = await client.get(pb_url)
+                http_status = resp.status_code
+                fired = 200 <= resp.status_code < 400
+                mode = "live_s2s_fired"
+        except Exception:
+            http_status = 599
+            mode = "live_s2s_error"
+
+    storage.record_s2s_postback(
+        site_id=site_id,
+        network=network,
+        click_id=clean_cid,
+        zone_id=zone_id,
+        qualified=True,
+        dwell_ms=dwell_ms,
+        scroll_pct=scroll_pct,
+        postback_url=pb_url,
+        http_status=http_status,
+    )
+
+    return {
+        "qualified": True,
+        "fired": fired,
+        "mode": mode,
+        "http_status": http_status,
+        "network": network,
+        "click_id": clean_cid,
+        "zone_id": zone_id,
+        "postback_url": pb_url,
     }

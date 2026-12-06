@@ -797,6 +797,57 @@ class BeastPlatformTests(unittest.TestCase):
         self.assertIn("zone_999_bot", analysis["blacklist_csv"])
         self.assertIn("zone_111_clean", analysis["whitelist_csv"])
 
+    def test_s2s_postback_qualified_visit_trainer(self) -> None:
+        import asyncio
+        from unittest.mock import AsyncMock, MagicMock, patch
+        from bot_geo_shield import fire_qualified_visit_postback
+        import storage
+
+        storage.init_db()
+
+        rejected = asyncio.run(
+            fire_qualified_visit_postback(
+                site_id="site-02",
+                network="propellerads",
+                click_id="cid_bounce_1",
+                zone_id="zone_10",
+                is_bot=False,
+                dwell_ms=2500,
+                scroll_pct=10,
+                postback_template="https://pb.example.com/conv?visitor_id={click_id}&payout={payout}",
+            )
+        )
+        self.assertFalse(rejected["qualified"])
+        self.assertFalse(rejected["fired"])
+
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_client = AsyncMock()
+        mock_client.__aenter__.return_value = mock_client
+        mock_client.__aexit__.return_value = False
+        mock_client.get.return_value = mock_resp
+
+        with patch("bot_geo_shield.httpx.AsyncClient", return_value=mock_client):
+            accepted = asyncio.run(
+                fire_qualified_visit_postback(
+                    site_id="site-02",
+                    network="propellerads",
+                    click_id="cid_human_99",
+                    zone_id="zone_22",
+                    is_bot=False,
+                    dwell_ms=14500,
+                    scroll_pct=60,
+                    postback_template="https://pb.example.com/conv?visitor_id={click_id}&payout={payout}",
+                )
+            )
+
+        self.assertTrue(accepted["qualified"])
+        self.assertTrue(accepted["fired"])
+        self.assertEqual(accepted["http_status"], 200)
+        self.assertIn("cid_human_99", accepted["postback_url"])
+        logs = storage.list_s2s_postbacks(limit=10)
+        self.assertTrue(any(row["click_id"] == "cid_human_99" and row["qualified"] == 1 for row in logs))
+
 
 if __name__ == "__main__":
     unittest.main()

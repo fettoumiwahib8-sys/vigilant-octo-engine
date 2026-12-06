@@ -180,6 +180,23 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS s2s_postbacks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id TEXT NOT NULL,
+                network TEXT NOT NULL,
+                click_id TEXT NOT NULL,
+                zone_id TEXT NOT NULL,
+                qualified INTEGER NOT NULL,
+                dwell_ms INTEGER NOT NULL,
+                scroll_pct INTEGER NOT NULL,
+                postback_url TEXT NOT NULL,
+                http_status INTEGER NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
         conn.commit()
 
 
@@ -676,6 +693,60 @@ def get_zone_bot_summary(limit: int = 50) -> list[dict]:
     return result
 
 
+def record_s2s_postback(
+    site_id: str,
+    network: str,
+    click_id: str,
+    zone_id: str,
+    qualified: bool,
+    dwell_ms: int,
+    scroll_pct: int,
+    postback_url: str,
+    http_status: int,
+) -> None:
+    """Record an S2S conversion postback attempt for traffic-network AI training."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO s2s_postbacks (
+                site_id, network, click_id, zone_id, qualified,
+                dwell_ms, scroll_pct, postback_url, http_status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id or "site-02",
+                network.lower(),
+                click_id,
+                zone_id or "direct",
+                1 if qualified else 0,
+                max(0, int(dwell_ms)),
+                max(0, min(100, int(scroll_pct))),
+                postback_url,
+                int(http_status),
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def list_s2s_postbacks(limit: int = 30) -> list[dict]:
+    """List recent S2S Postback events."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, site_id, network, click_id, zone_id, qualified,
+                   dwell_ms, scroll_pct, postback_url, http_status, created_at
+            FROM s2s_postbacks
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def get_stale_articles(site_id: str, older_than_days: int = 60, limit: int = 10) -> list[dict]:
     """Find articles that have not been refreshed within older_than_days."""
     init_db()
@@ -1056,6 +1127,60 @@ def get_zone_bot_summary(limit: int = 50) -> list[dict]:
             }
         )
     return result
+
+
+def record_s2s_postback(
+    site_id: str,
+    network: str,
+    click_id: str,
+    zone_id: str,
+    qualified: bool,
+    dwell_ms: int,
+    scroll_pct: int,
+    postback_url: str,
+    http_status: int,
+) -> None:
+    """Record an S2S conversion postback attempt for traffic-network AI training."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO s2s_postbacks (
+                site_id, network, click_id, zone_id, qualified,
+                dwell_ms, scroll_pct, postback_url, http_status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id or "site-02",
+                network.lower(),
+                click_id,
+                zone_id or "direct",
+                1 if qualified else 0,
+                max(0, int(dwell_ms)),
+                max(0, min(100, int(scroll_pct))),
+                postback_url,
+                int(http_status),
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def list_s2s_postbacks(limit: int = 30) -> list[dict]:
+    """List recent S2S Postback events."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, site_id, network, click_id, zone_id, qualified,
+                   dwell_ms, scroll_pct, postback_url, http_status, created_at
+            FROM s2s_postbacks
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
 
 
 def list_queue(site_id: str | None = None, limit: int = 30) -> list[dict]:
@@ -1446,6 +1571,60 @@ def get_zone_bot_summary(limit: int = 50) -> list[dict]:
             }
         )
     return result
+
+
+def record_s2s_postback(
+    site_id: str,
+    network: str,
+    click_id: str,
+    zone_id: str,
+    qualified: bool,
+    dwell_ms: int,
+    scroll_pct: int,
+    postback_url: str,
+    http_status: int,
+) -> None:
+    """Record an S2S conversion postback attempt for traffic-network AI training."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO s2s_postbacks (
+                site_id, network, click_id, zone_id, qualified,
+                dwell_ms, scroll_pct, postback_url, http_status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id or "site-02",
+                network.lower(),
+                click_id,
+                zone_id or "direct",
+                1 if qualified else 0,
+                max(0, int(dwell_ms)),
+                max(0, min(100, int(scroll_pct))),
+                postback_url,
+                int(http_status),
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def list_s2s_postbacks(limit: int = 30) -> list[dict]:
+    """List recent S2S Postback events."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, site_id, network, click_id, zone_id, qualified,
+                   dwell_ms, scroll_pct, postback_url, http_status, created_at
+            FROM s2s_postbacks
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
 
 
 def _tokenize(text: str) -> set[str]:
@@ -1916,6 +2095,60 @@ def get_zone_bot_summary(limit: int = 50) -> list[dict]:
     return result
 
 
+def record_s2s_postback(
+    site_id: str,
+    network: str,
+    click_id: str,
+    zone_id: str,
+    qualified: bool,
+    dwell_ms: int,
+    scroll_pct: int,
+    postback_url: str,
+    http_status: int,
+) -> None:
+    """Record an S2S conversion postback attempt for traffic-network AI training."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO s2s_postbacks (
+                site_id, network, click_id, zone_id, qualified,
+                dwell_ms, scroll_pct, postback_url, http_status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id or "site-02",
+                network.lower(),
+                click_id,
+                zone_id or "direct",
+                1 if qualified else 0,
+                max(0, int(dwell_ms)),
+                max(0, min(100, int(scroll_pct))),
+                postback_url,
+                int(http_status),
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def list_s2s_postbacks(limit: int = 30) -> list[dict]:
+    """List recent S2S Postback events."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, site_id, network, click_id, zone_id, qualified,
+                   dwell_ms, scroll_pct, postback_url, http_status, created_at
+            FROM s2s_postbacks
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def is_image_used(source_url: str = "", image_hash: str = "") -> bool:
     """Check if an image URL or content SHA256 hash has already been used."""
     init_db()
@@ -2379,6 +2612,60 @@ def get_zone_bot_summary(limit: int = 50) -> list[dict]:
     return result
 
 
+def record_s2s_postback(
+    site_id: str,
+    network: str,
+    click_id: str,
+    zone_id: str,
+    qualified: bool,
+    dwell_ms: int,
+    scroll_pct: int,
+    postback_url: str,
+    http_status: int,
+) -> None:
+    """Record an S2S conversion postback attempt for traffic-network AI training."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO s2s_postbacks (
+                site_id, network, click_id, zone_id, qualified,
+                dwell_ms, scroll_pct, postback_url, http_status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id or "site-02",
+                network.lower(),
+                click_id,
+                zone_id or "direct",
+                1 if qualified else 0,
+                max(0, int(dwell_ms)),
+                max(0, min(100, int(scroll_pct))),
+                postback_url,
+                int(http_status),
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def list_s2s_postbacks(limit: int = 30) -> list[dict]:
+    """List recent S2S Postback events."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, site_id, network, click_id, zone_id, qualified,
+                   dwell_ms, scroll_pct, postback_url, http_status, created_at
+            FROM s2s_postbacks
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def add_digital_products(site_id: str, products: list[dict]) -> int:
     """Insert digital products into the site's catalog (ignoring duplicate product_url)."""
     init_db()
@@ -2741,3 +3028,57 @@ def get_zone_bot_summary(limit: int = 50) -> list[dict]:
             }
         )
     return result
+
+
+def record_s2s_postback(
+    site_id: str,
+    network: str,
+    click_id: str,
+    zone_id: str,
+    qualified: bool,
+    dwell_ms: int,
+    scroll_pct: int,
+    postback_url: str,
+    http_status: int,
+) -> None:
+    """Record an S2S conversion postback attempt for traffic-network AI training."""
+    init_db()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO s2s_postbacks (
+                site_id, network, click_id, zone_id, qualified,
+                dwell_ms, scroll_pct, postback_url, http_status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                site_id or "site-02",
+                network.lower(),
+                click_id,
+                zone_id or "direct",
+                1 if qualified else 0,
+                max(0, int(dwell_ms)),
+                max(0, min(100, int(scroll_pct))),
+                postback_url,
+                int(http_status),
+                _utc_now_iso(),
+            ),
+        )
+        conn.commit()
+
+
+def list_s2s_postbacks(limit: int = 30) -> list[dict]:
+    """List recent S2S Postback events."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, site_id, network, click_id, zone_id, qualified,
+                   dwell_ms, scroll_pct, postback_url, http_status, created_at
+            FROM s2s_postbacks
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]

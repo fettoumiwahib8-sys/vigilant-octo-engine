@@ -24,8 +24,10 @@ from arbitrage_shield import (
     generate_cloudflare_ivt_worker,
 )
 from bot_geo_shield import (
+    POSTBACK_TEMPLATES,
     analyze_zone_ids,
     build_protected_adsterra_bridge,
+    fire_qualified_visit_postback,
     generate_bot_trap_snippet,
     recommend_geos_for_budget,
 )
@@ -1180,3 +1182,49 @@ def api_bot_shield_snippet(site_id: str, ad_script_url: str = "") -> dict:
     """Return standalone 3-Layer Bot-Trap & Ad-Gating JS snippet for any static page."""
     get_site(site_id)
     return generate_bot_trap_snippet(site_id=site_id, ad_script_url=ad_script_url)
+
+
+class S2SQualifyRequest(BaseModel):
+    site_id: str = "site-02"
+    network: str = "propellerads"
+    click_id: str
+    zone_id: str = "direct"
+    is_bot: bool = False
+    dwell_ms: int = 14000
+    scroll_pct: int = 50
+    cta_clicked: bool = False
+    postback_template: str = ""
+    min_dwell_ms: int = 12000
+    min_scroll_pct: int = 40
+    payout: float = 0.01
+
+
+@app.get("/bot-shield/s2s/templates")
+def api_s2s_templates() -> dict:
+    """Return S2S Postback & Campaign URL tracking macro templates for traffic networks."""
+    return {"networks": POSTBACK_TEMPLATES}
+
+
+@app.post("/bot-shield/s2s/qualify")
+async def api_s2s_qualify(req: S2SQualifyRequest) -> dict:
+    """Verify engagement and fire S2S Postback only for qualified human visitors."""
+    return await fire_qualified_visit_postback(
+        site_id=req.site_id,
+        network=req.network,
+        click_id=req.click_id,
+        zone_id=req.zone_id,
+        is_bot=req.is_bot,
+        dwell_ms=req.dwell_ms,
+        scroll_pct=req.scroll_pct,
+        cta_clicked=req.cta_clicked,
+        postback_template=req.postback_template,
+        min_dwell_ms=req.min_dwell_ms,
+        min_scroll_pct=req.min_scroll_pct,
+        payout=req.payout,
+    )
+
+
+@app.get("/bot-shield/s2s/logs")
+def api_s2s_logs(limit: int = 30) -> dict:
+    """List recent S2S Postback conversion training events from SQLite."""
+    return {"logs": storage.list_s2s_postbacks(limit=limit)}

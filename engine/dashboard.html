@@ -552,6 +552,31 @@
           </div>
           <pre id="zoneAnalyzerBox">Click "Load Live Bot Telemetry" to inspect captured bot rates per zone_id, or run "Analyze Zone IDs" (includes demo data if input is empty).</pre>
         </div>
+
+        <div class="card">
+          <h2>4. S2S Postback &amp; Qualified Visit Trainer (AI Bid Optimizer)</h2>
+          <div class="sub">Fires an S2S conversion postback back to PropellerAds / Galaksion / RichAds ONLY when a human stays 12s+ and scrolls/interacts — training their AI to send you engaged humans instead of bots.</div>
+          <div class="form-row">
+            <select id="s2sNetwork" style="max-width:200px;">
+              <option value="propellerads">PropellerAds (SmartCPC / CPA Goal)</option>
+              <option value="galaksion">Galaksion</option>
+              <option value="richads">RichAds (Target CPA)</option>
+              <option value="hilltopads">HilltopAds</option>
+            </select>
+            <input id="s2sTemplate" type="text" placeholder="Optional Live Postback URL Template (e.g. https://ad.propellerads.com/conversion.php?...&visitor_id={click_id})" />
+          </div>
+          <div class="form-row" style="margin-top:8px;">
+            <input id="s2sClickId" type="text" placeholder="Test Click ID (e.g. subid_99812)" style="max-width:220px;" />
+            <input id="s2sDwellMs" type="number" value="14500" step="500" placeholder="Dwell (ms)" style="max-width:130px;" title="Visitor Dwell Time (ms)" />
+            <input id="s2sScrollPct" type="number" value="55" step="5" placeholder="Scroll %" style="max-width:120px;" title="Visitor Scroll (%)" />
+          </div>
+          <div class="form-row" style="margin-top:10px;">
+            <button class="btn btn-purple" onclick="runS2STest()">Test Qualified S2S Postback</button>
+            <button class="btn btn-amber" onclick="loadS2STemplates()">Get Tracking URL Macros</button>
+            <button class="btn btn-green" onclick="loadS2SLogs()">Load S2S Postback Logs</button>
+          </div>
+          <pre id="s2sBox">Click "Get Tracking URL Macros" to copy the exact campaign URL parameters for PropellerAds/Galaksion, or test a Qualified Visit Postback above.</pre>
+        </div>
       </section>
     </main>
   </div>
@@ -1433,6 +1458,48 @@
         box.textContent = JSON.stringify(await res.json(), null, 2);
       } catch (err) {
         box.textContent = 'Zone Analyzer Error: ' + err.message;
+      }
+    }
+
+    async function loadS2STemplates() {
+      const box = document.getElementById('s2sBox');
+      box.textContent = 'Loading S2S Postback & Campaign Macro templates...';
+      try {
+        const res = await fetch('/bot-shield/s2s/templates');
+        box.textContent = JSON.stringify(await res.json(), null, 2);
+      } catch (err) {
+        box.textContent = 'S2S Templates Error: ' + err.message;
+      }
+    }
+
+    async function runS2STest() {
+      const box = document.getElementById('s2sBox');
+      const site_id = document.getElementById('siteSelect').value;
+      const network = document.getElementById('s2sNetwork').value;
+      const postback_template = document.getElementById('s2sTemplate').value.trim();
+      const click_id = document.getElementById('s2sClickId').value.trim() || 'demo_subid_12345';
+      const dwell_ms = parseInt(document.getElementById('s2sDwellMs').value || '14500', 10);
+      const scroll_pct = parseInt(document.getElementById('s2sScrollPct').value || '55', 10);
+      box.textContent = `Evaluating Qualified Visit S2S Postback for ${network}...`;
+      try {
+        const res = await fetch('/bot-shield/s2s/qualify', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ site_id, network, click_id, zone_id: 'zone_demo', is_bot: false, dwell_ms, scroll_pct, cta_clicked: true, postback_template })
+        });
+        box.textContent = JSON.stringify(await res.json(), null, 2);
+      } catch (err) {
+        box.textContent = 'S2S Postback Error: ' + err.message;
+      }
+    }
+
+    async function loadS2SLogs() {
+      const box = document.getElementById('s2sBox');
+      box.textContent = 'Loading S2S Postback logs from SQLite...';
+      try {
+        const res = await fetch('/bot-shield/s2s/logs?limit=20');
+        box.textContent = JSON.stringify(await res.json(), null, 2);
+      } catch (err) {
+        box.textContent = 'S2S Logs Error: ' + err.message;
       }
     }
 
